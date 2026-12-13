@@ -2,6 +2,14 @@
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
 
+## Screenshots
+
+Portrait renders of the bundled interface in Chromium at 1860 × 2480. The briefing uses an arXiv response captured during testing. Actual e-paper colors and refresh behavior will differ.
+
+| Research briefing | Reading and annotation | Offline library |
+| --- | --- | --- |
+| ![Recent papers](docs/Latest.png) | ![Highlighted abstract](docs/Annotated.png) | ![Saved paper](docs/Library.png) |
+
 ## Try it
 
 1. Download FolioInk.apk on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `c46d74a35affb4e2cf75617fa8307e269ef260259d257c17b6b4927a8ff95f88`.
