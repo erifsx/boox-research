@@ -1,3 +1,4 @@
+import {belongsTo,historyKeys,removeHistory} from './history.js'
 import {respond,discoveryMessages} from './discovery.js'
 import {keywords,query,localMatches} from './related.js'
 import {paperMessages,reference} from './context.js'
@@ -238,18 +239,51 @@ function switchThread(key){
  if(picker.open)picker.close()
  chat()
 }
+function threadTitle(key){
+ return (get(key,[])[0]?.question||get(key+':draft','')||'New chat').slice(0,120)
+}
 function historyPanel(){
  const state=sessions()
  const rows=state.keys.map(key=>{
    const turns=get(key,[])
-   const title=turns[0]?.question||get(key+':draft','')||'New chat'
+   const title=threadTitle(key)
    const stamp=turns.at(-1)?.time
-   return '<button class="thread" data-a="resume" data-v="'+esc(key)+'"><span>'+esc(title.slice(0,120))+'</span><small>'+
-     (key===state.active?'Active · ':'')+turns.length+(turns.length===1?' question':' questions')+(stamp?' · '+date(stamp):'')+'</small></button>'
+   return '<div class="threadRow"><button class="thread" data-a="resume" data-v="'+esc(key)+'"><span>'+esc(title)+'</span><small>'+
+     (key===state.active?'Active · ':'')+turns.length+(turns.length===1?' question':' questions')+(stamp?' · '+date(stamp):'')+'</small></button>'+
+     button('removeThread','Delete','','danger',key)+'</div>'
  })
- picker.innerHTML='<div class="row between"><h2>Chat history</h2>'+button('dismiss','Done')+'</div><p>'+esc(current?.title||'Research on the main page')+'</p>'+rows.join('')
- picker.showModal()
+ const stored=historyKeys(localStorage,scope()).some(k=>!k.endsWith(':sessions'))
+ picker.innerHTML='<div class="row between"><h2>Chat history</h2>'+button('dismiss','Done')+'</div><p>'+esc(current?.title||'Research on the main page')+'</p>'+
+   (stored?rows.join('')+'<div class="historyBulk">'+button('removeScope',current?'Delete all chats for this paper':'Delete all main-page chats','','danger')+'</div>':'<p>No saved conversations here.</p>')+
+   '<div class="deviceDelete">'+button('removeDevice','Delete all chats on this device','','flat danger')+'</div>'
+ if(!picker.open)picker.showModal()
  picker.scrollTop=0
+}
+function confirmRemoval(mode,key=''){
+ const root=scope()
+ const fromHistory=picker.open
+ const cancel=fromHistory?'history':'dismiss'
+ const single=mode==='thread', global=mode==='device'
+ const title=single?'Delete this chat?':global?'Delete all chats on this device?':current?'Delete all chats for this paper?':'Delete all main-page chats?'
+ const target=single?'“'+threadTitle(key)+'”':global?'This includes every paper and the main-page research chat, across all accounts in this installation.':current?'Only conversations for “'+current.title+'” will be removed.':'Only main-page research conversations will be removed.'
+ const blocked=attachmentBusy||[...sending].some(k=>global||(single?k===key:belongsTo(k,root)))
+ const content=blocked?'<p>Wait for the current request or download to finish, then try again.</p>':
+   '<p>'+esc(target)+'</p><p>Messages, drafts and chat attachments will be removed permanently. Downloaded papers, notes and highlights will stay on this device.</p>'
+ picker.innerHTML='<h2>'+title+'</h2>'+content+'<div class="actions">'+button(cancel,'Cancel')+
+   (blocked?'':button('confirmRemoval',single?'Delete conversation':'Delete all','','erase',JSON.stringify({mode,key,root})))+'</div>'
+ if(!picker.open)picker.showModal()
+ picker.scrollTop=0
+ picker.querySelector('button').focus()
+}
+function applyRemoval(value){
+ const {mode,key,root}=JSON.parse(value)
+ if(scope()!==root||!picker.open)return
+ const active=sessions().active
+ removeHistory(localStorage,mode==='device'?null:root,mode==='thread'?key:null,sessions())
+ picker.close()
+ picker.replaceChildren()
+ if(mode==='thread'&&active!==key)historyPanel()
+ else chat()
 }
 function recommendations(turn,index,key){
  if(!turn.results)return ''
@@ -532,17 +566,11 @@ document.addEventListener('click',async e=>{
  case 'suggest':$('question').value=b.textContent;$('question').focus();break
  case 'send':case 'retry':await sendChat(a==='retry');break
  case 'source':panel.close();page=Number(v);await render();break
- case 'clear':{
- const key=$('log').dataset.key
- if(!sending.has(key)&&confirm('Delete only this conversation from this device?')){
-   localStorage.removeItem(key);localStorage.removeItem(key+':papers');localStorage.removeItem(key+':draft')
-   const state=sessions()
-   state.keys=state.keys.filter(k=>k!==key)
-   if(!state.keys.length)state.keys=[scope()]
-   state.active=state.keys[0]
-   put(scope()+':sessions',state);chat()
- }
- break}
+ case 'clear':confirmRemoval('thread',$('log').dataset.key);break
+ case 'removeThread':confirmRemoval('thread',v);break
+ case 'removeScope':confirmRemoval('scope');break
+ case 'removeDevice':confirmRemoval('device');break
+ case 'confirmRemoval':applyRemoval(v);break
  }
  }catch(err){toast(err.message)}
 })

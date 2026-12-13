@@ -196,7 +196,47 @@ with sync_playwright() as pw:
         click('History')
         p.locator('.thread').last.click()
         assert p.locator('#sources .chip').count()==1
+        # Inactive thread deletion, cancellation and active-thread retention.
+        click('History')
+        p.locator('.threadRow .danger').first.click()
+        click('Cancel')
+        assert p.locator('.threadRow').count()==2
+        p.locator('.threadRow .danger').first.click()
+        click('Delete conversation')
+        assert p.locator('.threadRow').count()==1
+        click('Done')
+        assert p.locator('#sources .chip').count()==1
+        click('New chat')
+        p.locator('#question').fill('Unsaved draft')
+        click('History')
+        click('Delete all main-page chats')
+        click('Delete all')
+        assert p.evaluate("!Object.keys(localStorage).some(k=>k.startsWith('discovery'))")
+        assert p.evaluate("Object.keys(localStorage).some(k=>k.startsWith('chat:'))")
         click('Close')
+        click('Library')
+        p.locator('article').filter(has_text='Attention Is All You Need').get_by_role('button',name='Continue reading').click()
+        p.wait_for_selector('canvas[width]')
+        click('Paper chat')
+        assert p.locator('#log .question').count()==4
+        click('Delete chat')
+        click('Delete conversation')
+        assert p.locator('#log .question').count()==1
+        click('History')
+        click('Delete all chats for this paper')
+        click('Cancel')
+        click('Delete all chats on this device')
+        shot('DeleteAll')
+        click('Delete all')
+        assert p.locator('#log .question').count()==0
+        assert p.evaluate("!Object.keys(localStorage).some(k=>k.startsWith('chat:')||k.startsWith('discovery'))")
+        click('Close')
+        click('View note')
+        assert 'recurrence' in p.locator('#note').input_value()
+        click('Close')
+        click('Back')
+        assert p.locator('article').count()>=2
+        click('Briefing')
     if len(sys.argv)>3:
         import json
         p.add_init_script("window.Ink={request(k,op,data){reply(k,true,"+json.dumps(pathlib.Path(sys.argv[3]).read_text())+")}}")

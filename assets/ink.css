@@ -101,3 +101,9 @@ dialog:has(#log) #account{gap:4px}
 #log+#account #models{min-width:100px}
 @media(max-height:740px){dialog[open]:has(#log){padding:5px 12px}.threadBar{position:absolute;top:5px;right:65px;gap:10px;border:0}.threadBar button{font-size:14px}.paperTitle{display:none}dialog:has(#log) h2{font-size:20px}}
 @media(max-width:480px){.brief .actions{max-width:100%}#addrow button{font-size:14px}dialog[open]:has(#log){padding:8px 10px}}
+.threadRow{display:flex;align-items:center;gap:14px}
+.threadRow .thread{flex:1;min-width:0}
+.danger{color:#85371f;border-color:#953e25}
+.erase{background:#85371f;color:white;border-color:#85371f}
+.historyBulk{padding:20px 0 12px;border-top:1px solid var(--line);margin-top:12px}
+.deviceDelete button{padding-left:0}
