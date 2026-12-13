@@ -1,0 +1,19 @@
+name: Publish Folio Ink 0.5
+on:
+  push:
+    branches: [distribution/v0.5]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify APK and publish test release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "89409d3f904a13f59e0f8202052f825e9cece0f657bfb17c9b97873d121a4826  FolioInk.apk" | sha256sum -c -
+          gh release create v0.5 FolioInk.apk --target 7e9f8ca8b8f01b1528d6423295ea70933b2c3fff --title "Folio Ink 0.5 for Android" --prerelease --notes-file release.md
