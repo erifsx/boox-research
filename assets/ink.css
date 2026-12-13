@@ -54,3 +54,5 @@ canvas{display:block;width:100%}
 #marks{position:absolute;inset:0;height:100%}
 footer{display:flex;align-items:center;justify-content:center;gap:16px;padding:7px;border-top:1px solid}
 @media(max-width:700px){body{font-size:16px}header{height:auto;flex-wrap:wrap;gap:4px;padding:10px 0}.brand{font-size:24px}header button{font-size:14px}.hero{flex-wrap:wrap}.brief p{width:100%;font-size:19px}.brief .land{width:26%}.tools button{font-size:14px;padding:6px}.actions{gap:6px}h3{font-size:23px}nav button{font-size:14px;padding:6px 10px}}
+select{display:block;font:inherit;color:inherit;background:white;border:1px solid;border-radius:6px;min-height:46px;width:100%;padding:8px}
+details{margin-top:20px}summary{cursor:pointer}#account{border-block:1px solid var(--line);padding:8px 0}

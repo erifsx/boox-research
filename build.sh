@@ -5,7 +5,7 @@ bt=$sdk/android-15
 platform=$sdk/android-35/android.jar
 out=$(mktemp -d)
 mkdir "$out/classes"
-java -jar "$sdk/ecj.jar" -1.8 -proc:none -bootclasspath "$platform:$bt/core-lambda-stubs.jar" -d "$out/classes" Main.java
+java -jar "$sdk/ecj.jar" -1.8 -proc:none -bootclasspath "$platform:$bt/core-lambda-stubs.jar" -d "$out/classes" Main.java Plan.java
 "$bt/d8" --min-api 30 --lib "$platform" --output "$out" "$out"/classes/io/erifsx/folioink/*.class
 "$bt/aapt" package -f -M AndroidManifest.xml -I "$platform" -A assets -S res -F "$out/base.apk"
 (cd "$out" && zip -q base.apk classes.dex)

@@ -17,6 +17,7 @@ public class Main extends Activity {
     private static final String ID="(?:[a-zA-Z.-]+/\\d{7}|\\d{4}\\.\\d{4,5})(?:v\\d+)?";
     private final ExecutorService queue=Executors.newFixedThreadPool(3);
     private WebView view;
+    private Plan plan;
 
     private File paper(String id) {
         if(!id.matches(ID)) throw new IllegalArgumentException("Invalid paper identifier");
@@ -24,6 +25,7 @@ public class Main extends Activity {
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        plan=new Plan(this);
         view=new WebView(this);
         setContentView(view);
         WebSettings s=view.getSettings();
@@ -62,7 +64,7 @@ public class Main extends Activity {
         if(!url.getProtocol().equals("https") || url.getUserInfo()!=null)throw new IOException("Use an HTTPS address");
         HttpURLConnection c=(HttpURLConnection)url.openConnection();
         try {
-            c.setRequestProperty("User-Agent","FolioInk/0.2 (personal arXiv reader)");
+            c.setRequestProperty("User-Agent","FolioInk/0.3 (personal arXiv reader)");
             c.setConnectTimeout(20000);
             c.setReadTimeout(60000);
             int status=c.getResponseCode();
@@ -121,7 +123,7 @@ public class Main extends Activity {
                     String result;
                     if(op.equals("search"))result=search(data);
                     else if(op.equals("pdf"))result=download(data);
-                    else throw new IOException("Unknown action");
+                    else result=plan.run(op,data);
                     reply(key,true,result);
                 }catch(Exception ex){reply(key,false,ex.getMessage()==null?"Connection failed":ex.getMessage());}
             });

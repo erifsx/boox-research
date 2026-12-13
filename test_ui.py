@@ -41,7 +41,27 @@ with sync_playwright() as pw:
     click('Ask AI')
     click('Review prompt')
     assert 'Attention Is All You Need' in p.locator('#prompt').input_value()
+    p.evaluate('''() => {
+      const orig=Ink.request
+      let active=''
+      Ink.request=(k,op,data)=>{
+        if(op==='login')active='demo'
+        if(['status','login'].includes(op))return reply(k,true,JSON.stringify({active,accounts:active?[{id:active,label:'Test account'}]:[],welcome:op==='login'}))
+        if(op==='models')return reply(k,true,JSON.stringify([{name:'Test model',slug:'test'}]))
+        if(op==='generate' && JSON.parse(data).model==='test')return reply(k,true,'Test answer for page one')
+        orig(k,op,data)
+      }
+    }''')
+    click('Close')
+    click('Ask AI')
+    click('Review prompt')
+    p.wait_for_selector('text=Continue with ChatGPT')
     shot('Ask')
+    click('Continue with ChatGPT')
+    click('Got it')
+    click('Generate answer')
+    assert p.locator('#response').input_value()=='Test answer for page one'
+    p.locator('summary').click()
     click('Copy & open Codex')
     p.locator('#response').fill('Test answer for page one')
     click('Save to page')
@@ -77,6 +97,7 @@ with sync_playwright() as pw:
         p.wait_for_selector('text=Test paper')
     click('Summarize with AI')
     assert 'arXiv excerpts' in p.locator('#prompt').input_value()
+    p.locator('summary').click()
     click('Copy & open ChatGPT')
     p.locator('#response').fill('Test summary')
     click('Save to briefing')

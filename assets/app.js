@@ -31,7 +31,7 @@ function home(){
  const list=lib?[...new Set(all().map(p=>p.cat))]:topics
  const counts=topics.map(t=>[t,papers.filter(p=>matches(p,t)).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1])
  const brief=feed?.brief||(!feed&&get('sampleAnswer',''))||(!feed?'Explore three landmark papers on attention, retrieval and image recognition. Refresh to see the newest submissions in your topics.':papers.length?`${papers.length} recent submissions match your selection. ${counts.length?"Topics include "+counts.slice(0,3).map(([t,n])=>t+" ("+n+")").join(", ")+".":""} The newest paper is “${papers[0].title}”.`:'Try a broader topic or change the filters.')
- app.innerHTML=`<header><div class="brand">${logo} Folio Ink</div>${['Briefing','Library'].map((t,i)=>button('tab',t,i?'save':'home',t===tab?'chosen':'',t)).join('')}<button class="flat" aria-label="AI help" data-a="settings">${icon('settings')}</button></header>
+ app.innerHTML=`<header><div class="brand">${logo} Folio Ink</div>${['Briefing','Library'].map((t,i)=>button('tab',t,i?'save':'home',t===tab?'chosen':'',t)).join('')}<button class="flat" aria-label="ChatGPT settings" data-a="settings">${icon('settings')}</button></header>
  <div class="hero row"><div><div class="kicker">${lib?'Saved on this device':feed?'arXiv · '+date(feed.time):'arXiv · Sample edition'}</div><h1>${lib?'My library':'Research briefing'}</h1></div>${lib?'':button('refresh',busy?'Refreshing…':'Refresh','sync','solid')}</div>
  <nav>${['',...list].map(t=>button('filter',t||'All topics','',t===filter?'active':'',t)).join('')}${lib?'':button('topics','Topics','plus','flat')}</nav>
  ${lib?'':`<section class="brief">${art}<div class="kicker">${icon('spark')} &nbsp; ${(feed?.brief||(!feed&&get('sampleAnswer','')))?'Saved summary':feed?'At a glance':'From the archive'}</div><p>${esc(brief)}</p>${button('brief','Summarize with AI')}</section>`}
@@ -60,14 +60,39 @@ async function refresh(){
  }finally{busy=false;if(!current)home()}
 }
 localStorage.removeItem('config')
+async function account(op='status',value=''){
+ const area=$('account')
+ area.innerHTML='<p role="status">'+(op==='login'?'Approve access in the browser and return here.':'Checking account…')+'</p>'
+ try{
+ const state=JSON.parse(await request(op,value))
+ if(!area.isConnected)return
+ const selected=state.accounts.find(x=>x.id===state.active)
+ const options=state.accounts.map(x=>button('login',(x===selected?'Reconnect ':'Use ')+x.label,'','',x.id)).join(' ')
+ const settings=!$('prompt')
+ area.innerHTML=(state.welcome?'<p><strong>You’re using your ChatGPT plan.</strong> Manage usage in ChatGPT settings.</p>'+button('welcome','Got it'):'')+
+ (selected?'<p>ChatGPT plan · '+esc(selected.label)+'</p>':'<p>Authorize plan usage to get answers here. No API key required.</p>')+
+ (settings||!selected?'<div class="actions">'+options+button('login','Continue with ChatGPT','','solid')+(selected?button('logout','Sign out'):'')+'</div>':'')+
+ (selected&&!settings?'<div id="models">Loading models…</div>':'')+
+ button('usage','Manage usage','','flat')
+ if(selected&&!settings){
+   const picker=$('models')
+   try{
+     const models=JSON.parse(await request('models',''))
+     picker.innerHTML='<label>Model<select id="model">'+models.map(m=>'<option value="'+esc(m.slug)+'">'+esc(m.name)+'</option>').join('')+'</select></label>'+button('generate','Generate answer','spark','solid',state.active)
+   }catch(e){picker.innerHTML='<p>'+esc(e.message)+'</p>'+button('login','Reconnect','','',state.active)}
+ }
+ }catch(e){area.innerHTML='<p>'+esc(e.message)+'</p>'+button('status','Back to accounts')}
+}
 function handoff(prompt,reading){
  const answer=reading?get(markKey()+'answer',''):feed?(feed.brief||''):get('sampleAnswer','')
  dialog(reading?'Explain page '+page:'Research summary',
-    '<p>Review the prompt, then choose where to open it. Paste and send it there. Return here to save the response.</p>'+
-    '<label>Prompt<textarea id="prompt" rows="5">'+esc(prompt)+'</textarea></label>'+
-    '<div class="actions">'+button('codex','Copy & open Codex','spark','solid')+button('chatgpt','Copy & open ChatGPT')+'</div>'+
-    '<label>Response<textarea rows="5" id="response" placeholder="Paste your answer here">'+esc(answer)+'</textarea></label>'+
-    button('answer',reading?'Save to page':'Save to briefing','save','solid'))
+    '<p>Generate sends the text below to OpenAI and uses your ChatGPT plan. Review it first.</p>'+
+    '<label>Prompt<textarea id="prompt" rows="4">'+esc(prompt)+'</textarea></label>'+
+    '<section id="account"></section>'+
+    '<label>Response<textarea rows="5" id="response" placeholder="Your answer will appear here">'+esc(answer)+'</textarea></label>'+
+    button('answer',reading?'Save to page':'Save to briefing','save','solid')+
+    '<details><summary>Manual alternative</summary><p>Copy the prompt and paste it into the service, then paste the answer above.</p><div class="actions">'+button('codex','Copy & open Codex')+button('chatgpt','Copy & open ChatGPT')+'</div></details>')
+ account()
 }
 let doc,page,zoom,mode,marks,context,renderId=0,opening=false
 async function openPaper(p,read){
@@ -159,7 +184,19 @@ document.addEventListener('click',async e=>{
  case 'tab':tab=v;filter='';home();break
  case 'filter':filter=v;home();break
  case 'refresh':await refresh();break
- case 'settings':dialog('AI on your tablet','<p>Choose Summarize with AI or Ask AI. You can edit the prompt before copying it to the Android clipboard. Sign in to Codex or ChatGPT on this device, paste the prompt and send it. Copy the reply and return to Folio Ink to save it. No API key is needed.</p>');break
+ case 'settings':dialog('ChatGPT plan','<section id="account"></section><p>Usage counts toward your plan allowance or permitted credits. Sign out to remove local tokens. Saved answers and notes stay on this device.</p>');await account();break
+ case 'login':case 'logout':case 'status':await account(a,v);break
+ case 'usage':await request(a,'');break
+ case 'welcome':b.previousElementSibling.remove();b.remove();break
+ case 'generate':{
+ const output=$('response')
+ b.disabled=true;b.textContent='Generating…'
+ try{
+ const result=await request('generate',JSON.stringify({client:v,model:$('model').value,prompt:$('prompt').value}))
+ if(output.isConnected){output.value=result;output.rows=10;output.scrollIntoView({block:'nearest'})}
+ }catch(err){if(output.isConnected)alert(err.message)}
+ finally{b.disabled=false;b.textContent='Generate answer'}
+ break}
  case 'codex':case 'chatgpt':
  try{await request(a,$('prompt').value)}catch(err){alert(err.message)}
  break
