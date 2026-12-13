@@ -64,7 +64,7 @@ public class Main extends Activity {
         if(!url.getProtocol().equals("https") || url.getUserInfo()!=null)throw new IOException("Use an HTTPS address");
         HttpURLConnection c=(HttpURLConnection)url.openConnection();
         try {
-            c.setRequestProperty("User-Agent","FolioInk/0.4 (personal arXiv reader)");
+            c.setRequestProperty("User-Agent","FolioInk/0.5 (personal arXiv reader)");
             c.setConnectTimeout(20000);
             c.setReadTimeout(60000);
             int status=c.getResponseCode();
@@ -80,12 +80,15 @@ public class Main extends Activity {
         }finally{c.disconnect();}
     }
     private long last;
-    private synchronized String search(String query) throws Exception {
+    private synchronized String search(String query,boolean related) throws Exception {
         long now=android.os.SystemClock.elapsedRealtime();
         if(last!=0 && now-last<3100)Thread.sleep(3100-now+last);
         last=android.os.SystemClock.elapsedRealtime();
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-        fetch("https://export.arxiv.org/api/query?search_query="+URLEncoder.encode(query,"UTF-8")+"&sortBy=submittedDate&sortOrder=descending&max_results=40",bytes,4000000);
+        boolean byId=related&&query.startsWith("id:")&&query.substring(3).matches(ID);
+        String params=byId?"id_list="+URLEncoder.encode(query.substring(3),"UTF-8"):
+            "search_query="+URLEncoder.encode(query,"UTF-8");
+        fetch("https://export.arxiv.org/api/query?"+params+"&sortBy="+(related?"relevance":"submittedDate")+"&sortOrder=descending&max_results=40",bytes,4000000);
         return bytes.toString("UTF-8");
     }
     private synchronized String download(String id)throws Exception{
@@ -121,7 +124,7 @@ public class Main extends Activity {
             queue.execute(()->{
                 try{
                     String result;
-                    if(op.equals("search"))result=search(data);
+                    if(op.equals("search")||op.equals("related"))result=search(data,op.equals("related"));
                     else if(op.equals("pdf"))result=download(data);
                     else result=plan.run(op,data);
                     reply(key,true,result);

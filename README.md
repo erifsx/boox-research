@@ -1,4 +1,4 @@
-# Folio Ink 0.4
+# Folio Ink 0.5
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
 
@@ -12,14 +12,14 @@ Portrait renders of the bundled interface in Chromium at 1860 × 2480. The brief
 
 ## Try it
 
-1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.4/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `5fcbd1dad2ee555489b5cd1572e6bd31fc4d74a1a14282a2ba80c0f65aad4620`.
+1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.5/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `89409d3f904a13f59e0f8202052f825e9cece0f657bfb17c9b97873d121a4826`.
 2. The sample edition starts with three older papers. Tap Refresh to fetch up to 40 newest submissions across the selected topics. Tap + Topics to replace the AI, language and machine learning categories with your categories or search phrases. Topics are combined with OR. Filters apply within this batch. arXiv updates on its own publication schedule.
 3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. Use Pan to scroll, the percentage button to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes the last stroke on that page. Note stores one editable note per page.
 4. Marks are local overlays, separate from the PDF, and keyed by arXiv version. There is no export, sync or native Boox low-latency pen integration. Uninstalling or clearing storage loses the library and marks. WebView storage limits apply to notes and strokes. PDFs are limited to 100 MB each.
 
 ## AI on the Boox
 
-Install v0.4 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
+Install v0.5 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
 
 1. Open the sliders in the top right or choose **Summarize with AI** or **Paper chat** on a paper.
 2. Tap **Continue with ChatGPT**, complete authorization in your system browser and allow ChatGPT plan usage. Return to Folio Ink after the browser callback. If Android stopped the app, start sign-in again. Use the saved account button for later sign-ins.
@@ -29,11 +29,23 @@ Install v0.4 over your existing version without uninstalling. The app uses OpenA
 
 [See the paper chat screenshot with simulated replies](docs/Chat.png)
 
-Sending uses your plan allowance or permitted credits. Check [usage and limits](https://chatgpt.com/settings/usage). On the first question the app extracts PDF text locally. Each message includes the current question, paper title, abstract, and up to 48,000 characters of excerpts prioritized by reading page, pages mentioned and keyword matches. It includes up to 24,000 characters of recent conversation and preserves the opening question and part of the first reply for long threads. Figures, handwriting, notes and other papers are excluded. Scanned pages without text may have no usable context. The feed summary uses up to 650 characters per abstract.
+Sending uses your plan allowance or permitted credits. Check [usage and limits](https://chatgpt.com/settings/usage). On the first question the app extracts PDF text locally. Each message includes the current question, paper title, abstract, and up to 48,000 characters of excerpts prioritized by reading page, pages mentioned and keyword matches. It includes up to 24,000 characters of recent conversation and preserves the opening question and part of the first reply for long threads. Figures, handwriting, notes and unselected PDFs are excluded. Scanned pages without text may have no usable context. The feed summary uses up to 650 characters per abstract.
 
 The system browser returns to a temporary loopback listener on this tablet. Folio Ink validates state, PKCE exchange, ID token signature and claims, and plan permission. Android Keystore protects credentials in encrypted app-private storage. Sign out of the selected account in settings to clear its tokens and attempt remote revocation. Registration labels and identifiers remain for subsequent logins. Saved papers and answers are shared locally across account switches.
 
 [View the sign-in screen](docs/Ask.png)
+
+## Compare papers
+
+Type **@** in Paper chat and choose a title from your library or feed. Search by title, first author or arXiv ID. **Find related papers** starts a relevance-ranked arXiv search with suggested keywords. Edit them and tap **Related works** to refine the results. **Critiques & replications** looks for words like replication, critique and limitations. Results are candidates for review. A keyword match alone does not establish disagreement.
+
+Expand abstracts and tap **Add** to download a PDF. Up to four extra papers stay attached per chat. On Send, each adds its title, abstract and up to 12,000 characters of PDF excerpts, including its opening page when readable. Larger contexts can use more plan allowance. Tap an additional paper’s citation to preview the referenced page. Verify citations against the original.
+
+Tap × on a paper to remove its excerpts from future requests. Previous exchanges can still mention that work. Clear chat removes the thread and attachments while keeping downloaded papers in your library.
+
+| Mention | Search | Comparison with simulated replies |
+| --- | --- | --- |
+| ![Mention](docs/Mention.png) | ![Related](docs/Related.png) | ![Comparison](docs/Compare.png) |
 
 ## Build from source
 
@@ -59,3 +71,5 @@ With Python Playwright and /usr/bin/chromium installed, run `python3 test_ui.py 
 For identity and stream checks, place [org.json 20240303](https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar) in /tmp/json.jar or set JSON_JAR. Run `bash test_plan.sh`. The UI test simulates authorization and generation. A live plan request has not been verified.
 
 Run `node test_context.mjs` with Node 22.7 or later to verify long-thread history, page selection and unreadable PDF handling.
+
+To exercise the optional multi-paper UI test, append three fixture paths after the feed XML argument in order. Use the arXiv related results for attention AND transformer with 2209.15001v3 first, the critique results XML and the PDF for 2209.15001v3.

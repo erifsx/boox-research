@@ -1,4 +1,5 @@
-import {paperMessages} from './context.js'
+import {keywords,query,localMatches} from './related.js'
+import {paperMessages,reference} from './context.js'
 import {icon,logo,art} from './art.js'
 import * as pdfjs from './pdf.min.mjs'
 pdfjs.GlobalWorkerOptions.workerSrc='./pdf.worker.min.mjs'
@@ -95,6 +96,123 @@ async function account(op='status',value=''){
  }
  }catch(e){area.innerHTML='<p>'+esc(e.message)+'</p>'+button('status','Back to accounts')}
 }
+const picker=document.createElement('dialog')
+document.body.append(picker)
+const sources=key=>get(key+':papers',[])
+const pdfOptions=id=>({url:'papers/'+id,isEvalSupported:false,disableRange:true,disableStream:true})
+let choices=[],attachmentBusy=false
+function available(text=''){
+ return localMatches([...Object.values(library).reverse(),...(feed?.papers??samples)],[current.id,...sources($('log').dataset.key)],text)
+}
+function sourceBar(){
+ const key=$('log').dataset.key
+ $('sources').innerHTML=sources(key).map(id=>button('detach','× '+library[id].title,'','chip',id)).join('')
+}
+function mention(){
+ const field=$('question')
+ return field.value.slice(0,field.selectionStart).match(/(?:^|\s)@(?!\[)([^@\n]{0,90})$/)
+}
+function suggestPapers(){
+ const match=mention()
+ const box=$('mentions')
+ box.hidden=!match
+ if(!match)return
+ choices=available(match[1])
+ box.innerHTML=choices.slice(0,4).map(p=>button('attach',p.title,'','flat',p.id)).join('')+
+   button('browse','Search arXiv…','','flat',match[1])
+}
+function browse(text){
+ picker.innerHTML='<div class="row between"><h2>Add papers</h2>'+button('dismiss','Done','','solid')+'</div>'+
+ '<p>Choose up to four papers for this chat. Adding downloads the PDF to your library.</p>'+
+ '<input aria-label="Search papers" id="terms" maxlength="140" value="'+esc(text||keywords(current))+'" placeholder="Title, keywords or arXiv ID">'+
+ '<div class="actions">'+button('related','Related works','','solid')+button('critical','Critiques & replications')+button('local','Library & feed')+'</div>'+
+ '<div id="results"></div>'
+ picker.showModal()
+ picker.scrollTop=0
+ $('terms').onkeydown=e=>{if(e.key==='Enter')findPapers('related')}
+ $('terms').oninput=()=>findPapers('local')
+ findPapers('related')
+}
+let searchIndex=0
+async function findPapers(mode){
+ const n=++searchIndex, area=$('results'), text=$('terms').value
+ const critical=mode==='critical'
+ area.innerHTML='<p>Searching…</p>'
+ try{
+   let results
+   if(mode==='local')results=available(text)
+   else{
+     const xml=await request('related',query(text,critical))
+     if(n!==searchIndex||!picker.open)return
+     results=localMatches(parse(xml),[current.id,...sources($('log').dataset.key)],'')
+   }
+   choices=results
+   const label=mode==='local'?'Library & feed':critical?'Possible critiques & replications':'Related works on arXiv'
+   area.innerHTML='<p class="kicker">'+label+' · '+choices.length+'</p>'+
+    (critical?'<p>These keyword matches may discuss limitations or revisit a result. Check the evidence before treating them as dissent.</p>':'')+
+    (choices.map(p=>'<article><div class="row between"><span class="meta">'+esc(p.cat)+' · '+esc(p.id)+'</span>'+button('attach','Add','plus','',p.id)+'</div><h3>'+esc(p.title)+'</h3><div class="meta">'+esc(p.authors)+' · '+date(p.date)+'</div><details><summary>Abstract</summary><p>'+esc(p.summary)+'</p></details></article>').join('')||'<p>No other matches. Try fewer keywords or a different search.</p>')
+ }catch(e){if(n===searchIndex)area.textContent=e.message}
+}
+async function attach(id,b){
+ if(attachmentBusy)return
+ const key=$('log').dataset.key, ids=sources(key), p=choices.find(x=>x.id===id)
+ if(!p||ids.includes(id))return
+ if(ids.length>=4){alert('Remove a paper to add another.');return}
+ const field=$('question'), match=mention()
+ attachmentBusy=true
+ b.disabled=true
+ const original=b.textContent
+ b.textContent='Downloading…'
+ try{
+   await request('pdf',id)
+   library[id]=p
+   put('library',library)
+   if(!field.isConnected||!panel.open){b.textContent="Saved to library";return}
+   put(key+':papers',[...sources(key),id])
+   if(match&&match[0]===mention()?.[0]){
+     const pos=field.selectionStart
+     field.setRangeText('@['+p.title+'] ',pos-match[1].length-1,pos,'end')
+     put(key+':draft',field.value)
+   }
+   $('mentions').hidden=true
+   sourceBar()
+   b.textContent='Added ✓'
+   if(!picker.open)field.focus()
+ }catch(e){b.disabled=false;b.textContent=original;alert('Could not add paper. '+e.message)}
+ finally{attachmentBusy=false}
+}
+async function extraContext(ids,turns){
+ const documents=[]
+ for(const id of ids){
+   let pdf
+   try{
+     pdf=await pdfjs.getDocument(pdfOptions(id)).promise
+     documents.push(await reference(pdf,library[id],turns,true))
+   }catch(e){throw Error('Could not read '+id+'. Remove it or retry. '+e.message)}
+   finally{if(pdf)await pdf.destroy()}
+ }
+ return documents
+}
+
+async function viewCitation(value){
+ const [id,num]=value.split(' ')
+ if(!library[id])return
+ picker.innerHTML='<div class="row between"><h2>Reference · page '+esc(num)+'</h2>'+button('dismiss','Done','','solid')+'</div><p>'+esc(library[id].title)+'</p><div id="preview">Opening PDF…</div>'
+ picker.showModal()
+ picker.scrollTop=0
+ const preview=$('preview')
+ let pdf
+ try{
+   pdf=await pdfjs.getDocument(pdfOptions(id)).promise
+   const item=await pdf.getPage(Number(num))
+   const viewport=item.getViewport({scale:1600/item.getViewport({scale:1}).width})
+   const canvas=document.createElement('canvas')
+   canvas.width=viewport.width;canvas.height=viewport.height
+   await item.render({canvasContext:canvas.getContext('2d'),viewport}).promise
+   preview.replaceChildren(canvas)
+ }catch{preview.textContent='Could not open this citation. Check the page number in your library.'}
+ finally{if(pdf)await pdf.destroy()}
+}
 const sending=new Set()
 function transcript(key){
  const log=$('log')
@@ -102,12 +220,12 @@ function transcript(key){
  const turns=get(key,[])
  const waiting=sending.has(key)
  const legacy=get(markKey()+'answer','')
- const cite=text=>esc(text).replace(/\[p\.\s*(\d+)\]/gi,(s,n)=>Number(n)>0&&Number(n)<=doc.numPages?button('source',s,'','citation',n):s)
+ const cite=(text,ids=[])=>esc(text).replace(/\[([\w./-]+) p\.\s*(\d+)\]/gi,(s,id,n)=>ids.includes(id)?button('reference',s,'','citation',id+' '+n):s).replace(/\[p\.\s*(\d+)\]/gi,(s,n)=>Number(n)>0&&Number(n)<=doc.numPages?button('source',s,'','citation',n):s)
  log.innerHTML=(!turns.length?'<div class="intro"><h3>What would you like to understand?</h3><p>Ask about this page or the paper as a whole. You can keep asking follow-ups as you read.</p>'+button('suggest','Explain this page in plain language.')+button('suggest','What evidence supports the main claim?')+'</div>':'')+
  (legacy?'<details><summary>Earlier saved answer on this page</summary>'+esc(legacy)+'</details>':'')+
- turns.map((t,i)=>'<section class="question"><strong>You · PDF page '+t.page+'</strong><div>'+esc(t.question)+'</div></section>'+
+ turns.map((t,i)=>'<section class="question"><strong>You · PDF page '+t.page+'</strong><div>'+esc(t.question)+'</div>'+(t.ids?.length?'<small>Also used · '+t.ids.map(id=>esc(library[id]?.title||id)).join(' · ')+'</small>':'')+'</section>'+
  '<section class="reply"><strong>'+icon('spark')+' ChatGPT</strong><div>'+
- (t.answer?cite(t.answer):waiting?'Reading the paper…':esc(t.error||'Request interrupted.')+' '+button('retry','Retry'))+
+ (t.answer?cite(t.answer,t.ids):waiting?'Reading the paper…':esc(t.error||'Request interrupted.')+' '+button('retry','Retry'))+
  '</div></section>').join('')
  $('question').disabled=waiting
  $('send').disabled=waiting||!$('model')
@@ -119,10 +237,13 @@ function chat(){
  dialog('Paper chat','<div class="paperTitle">'+esc(current.title)+' · PDF page '+page+'</div>'+
  '<div id="log" role="log" data-key="'+esc(key)+'"></div>'+
  '<section id="account"></section>'+
- '<div class="compose"><textarea aria-label="Question" maxlength="4000" id="question" rows="2" placeholder="Ask a question or follow up…">'+esc(get(key+':draft',''))+'</textarea><button class="solid" id="send" data-a="send" disabled>Send</button></div>'+
+ '<div id="addrow">'+button('at','@ Mention','','flat')+button('browse','Find related papers','plus','flat')+'</div><div id="sources"></div><div id="mentions" hidden></div>'+
+ '<div class="compose"><textarea aria-label="Question" maxlength="4000" id="question" rows="2" placeholder="Ask a question or type @ to add a paper…">'+esc(get(key+':draft',''))+'</textarea><button class="solid" id="send" data-a="send" disabled>Send</button></div>'+
  '<div class="between row meta"><span>Uses your ChatGPT plan. Sends paper excerpts and recent chat. Saved on this device.</span><button class="flat" id="clear" data-a="clear">Clear chat</button></div>')
- $('question').oninput=e=>put(key+':draft',e.target.value)
+ sourceBar()
+ $('question').oninput=e=>{put(key+':draft',e.target.value);suggestPapers()}
  $('question').onkeydown=e=>{
+   if(e.key==='Enter'&&!$('mentions').hidden){e.preventDefault();$('mentions').querySelector('button').click();return}
    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('send').click()}
  }
  transcript(key)
@@ -130,25 +251,29 @@ function chat(){
 }
 async function sendChat(retry){
  const key=$('log').dataset.key, pdf=doc, paper=current
- if(sending.has(key))return
+ if(sending.has(key)||attachmentBusy)return
  if(!$('model')){alert('Connect your ChatGPT plan and select a model first.');return}
  const client=$('model').dataset.client, model=$('model').value
  const turns=get(key,[])
  const question=$('question').value.trim()
+ if(!retry&&mention()){suggestPapers();return}
  if(!retry&&!question){$('question').focus();return}
  if(!retry){
    if(turns.length&&!turns.at(-1).answer)turns.pop()
-   turns.push({page,question})
+   turns.push({page,question,ids:sources(key)})
+   $('mentions').hidden=true
    $('question').value=''
    localStorage.removeItem(key+':draft')
  }
  const turn=turns.at(-1)
+ if(retry)turn.ids=sources(key)
  delete turn.error
  sending.add(key)
  put(key,turns)
  transcript(key)
  try{
-   const input=await paperMessages(pdf,paper,turns)
+   const extras=await extraContext(turn.ids,turns)
+   const input=await paperMessages(pdf,paper,turns,extras)
    turn.answer=await request('generate',JSON.stringify({client,model,input}))
  }catch(e){turn.error=e.message}
  finally{
@@ -177,7 +302,7 @@ async function openPaper(p,read){
  await request('pdf',p.id)
  library[p.id]=p;put('library',library)
  if(!read){home();toast('Saved for offline reading');return}
- doc=await pdfjs.getDocument({url:'papers/'+p.id,isEvalSupported:false,disableRange:true,disableStream:true}).promise
+ doc=await pdfjs.getDocument(pdfOptions(p.id)).promise
  $('status').hidden=true
  current=p;zoom=1;mode='Pan'
  page=Math.min(doc.numPages,get('page'+p.id,1))
@@ -246,7 +371,7 @@ async function render(){
  ink.undo=()=>{marks.pop();put(markKey(),marks);redraw()}
 }
 function back(){renderId++;doc?.destroy();doc=null;current=null;context=null;home()}
-window.goBack=()=>{if(panel.open)panel.close();else if(current)back();else if(tab==='Library'){tab='Briefing';filter='';home()}else return false;return true}
+window.goBack=()=>{if(picker.open)picker.close();else if(panel.open)panel.close();else if(current)back();else if(tab==='Library'){tab='Briefing';filter='';home()}else return false;return true}
 window.addEventListener('resize',()=>{if(current&&!panel.open)render().catch(e=>toast(e.message))})
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button[data-a]')
@@ -307,6 +432,24 @@ document.addEventListener('click',async e=>{
  case 'undo':if(context)$('marks').undo();break
  case 'note':dialog('Note · page '+page,'<textarea rows="6" id="note">'+esc(get(markKey()+'note',''))+'</textarea>'+button('write','Save note','','solid'));break
  case 'write':put(markKey()+'note',$('note').value);panel.close();tools();break
+ case 'reference':await viewCitation(v);break
+ case 'at':{
+ const field=$('question')
+ field.focus()
+ if(!mention())field.setRangeText((field.value?' ':'')+'@',field.selectionStart,field.selectionEnd,'end')
+ suggestPapers();break}
+ case 'browse':browse(v);break
+ case 'dismiss':picker.close();break
+ case 'local':$('terms').value='';await findPapers('local');break
+ case 'critical':case 'related':await findPapers(a);break
+ case 'attach':await attach(v,b);break
+ case 'detach':{
+ const key=$('log').dataset.key
+ put(key+':papers',sources(key).filter(id=>id!==v))
+ const field=$('question')
+ field.value=field.value.replaceAll('@['+library[v].title+'] ','')
+ put(key+':draft',field.value)
+ sourceBar();suggestPapers();break}
  case 'ask':if(context)chat();break
  case 'suggest':$('question').value=b.textContent;$('question').focus();break
  case 'send':case 'retry':await sendChat(a==='retry');break
@@ -314,7 +457,7 @@ document.addEventListener('click',async e=>{
  case 'clear':{
  const key=$('log').dataset.key
  if(!sending.has(key)&&confirm('Delete this paper’s conversation from this device?')){
-   localStorage.removeItem(key);localStorage.removeItem(key+':draft');$('question').value='';transcript(key)
+   localStorage.removeItem(key);localStorage.removeItem(key+':papers');sourceBar();localStorage.removeItem(key+':draft');$('question').value='';transcript(key)
  }
  break}
  }

@@ -5,7 +5,7 @@ out=pathlib.Path(sys.argv[2])
 def handle(route):
     path=route.request.url.split('.net/')[1]
     if path.startswith('papers/'):
-        route.fulfill(path=sys.argv[1],content_type='application/pdf')
+        route.fulfill(path=sys.argv[6] if len(sys.argv)>6 and '2209.15001' in path else sys.argv[1],content_type='application/pdf')
     else:
         route.fulfill(path='assets/'+path,content_type=mimetypes.guess_type(path)[0])
 with sync_playwright() as pw:
@@ -49,6 +49,7 @@ with sync_playwright() as pw:
         if(op==='generate'){
           const {input}=JSON.parse(data)
           window.sent.push(input)
+          if(input[1].content.includes('2209.15001v3'))return reply(k,true,'The original Transformer connects positions using self-attention [p. 1]. Dilated Neighborhood Attention Transformer applies attention to selected image neighborhoods at different spacings [2209.15001v3 p. 1]. This is an extension for vision, not a direct test of the translation results.')
           return reply(k,true,input.length===3?'The Transformer uses attention instead of recurrence or convolution to connect tokens. This lets it process a sequence in parallel during training. [p. 1]':'During training, a recurrent network must finish one step before starting the next. Self-attention computes the connections between all positions in one operation. That removes the sequential bottleneck within each layer. [p. 2]')
         }
         orig(k,op,data)
@@ -86,6 +87,51 @@ with sync_playwright() as pw:
     assert sent[2]==first[-1] and sent[3]['role']=='assistant' and 'Transformer uses' in sent[3]['content']
     assert 'page 2' in sent[-1]['content']
     shot('Chat')
+    if len(sys.argv)>6:
+        import json
+        p.evaluate("""([related,critical])=>{
+            const orig=Ink.request
+            Ink.request=(k,op,data)=>{
+                if(op!=='related')return orig(k,op,data)
+                window.lastQuery=data
+                reply(k,true,data.includes('critique')?critical:related)
+            }
+        }""",[pathlib.Path(a).read_text() for a in sys.argv[4:6]])
+        click('Find related papers')
+        p.wait_for_selector('#results article')
+        assert p.evaluate('lastQuery')=='all:attention AND all:transformer'
+        shot('Related')
+        click('Critiques & replications')
+        p.wait_for_selector('text=Possible critiques')
+        assert 'replication' in p.evaluate('lastQuery')
+        shot('Critiques')
+        click('Related works')
+        click('Add')
+        p.wait_for_selector('text=Added ✓')
+        click('Done')
+        click('× Dilated Neighborhood Attention Transformer')
+        p.locator('#question').fill('How does this compare to @Dilated')
+        shot('Mention')
+        click('Dilated Neighborhood Attention Transformer')
+        p.wait_for_selector('#sources .chip')
+        assert '@[Dilated' in p.locator('#question').input_value()
+        shot('Attached')
+        click('Send')
+        p.wait_for_selector('#log .reply:nth-of-type(6) .citation',timeout=30000)
+        refs=json.loads(p.evaluate('sent[1][1].content').split(': ',1)[1])['additional']
+        assert refs[0]['id']=='2209.15001v3' and 'Dilated' in refs[0]['pages'][0]['excerpt']
+        shot('Compare')
+        click('[2209.15001v3 p. 1]')
+        p.wait_for_selector('#preview canvas')
+        click('Done')
+        click('Close')
+        click('Paper chat')
+        assert p.locator('#sources .chip').count()==1
+        click('× Dilated Neighborhood Attention Transformer')
+        p.locator('#question').fill('Return to the main paper.')
+        click('Send')
+        p.wait_for_selector('#log .reply:nth-of-type(8) .citation')
+        assert json.loads(p.evaluate('sent[2][1].content').split(': ',1)[1])['additional']==[]
     click('[p. 1]')
     p.wait_for_timeout(650)
     assert p.locator('[data-a=jump]').inner_text().startswith('1 /')
