@@ -1,3 +1,4 @@
+import {respond,discoveryMessages} from './discovery.js'
 import {keywords,query,localMatches} from './related.js'
 import {paperMessages,reference} from './context.js'
 import {icon,logo,art} from './art.js'
@@ -36,7 +37,7 @@ function home(){
  app.innerHTML=`<header><div class="brand">${logo} Folio Ink</div>${['Briefing','Library'].map((t,i)=>button('tab',t,i?'save':'home',t===tab?'chosen':'',t)).join('')}<button class="flat" aria-label="ChatGPT settings" data-a="settings">${icon('settings')}</button></header>
  <div class="hero row"><div><div class="kicker">${lib?'Saved on this device':feed?'arXiv · '+date(feed.time):'arXiv · Sample edition'}</div><h1>${lib?'My library':'Research briefing'}</h1></div>${lib?'':button('refresh',busy?'Refreshing…':'Refresh','sync','solid')}</div>
  <nav>${['',...list].map(t=>button('filter',t||'All topics','',t===filter?'active':'',t)).join('')}${lib?'':button('topics','Topics','plus','flat')}</nav>
- ${lib?'':`<section class="brief">${art}<div class="kicker">${icon('spark')} &nbsp; ${(feed?.brief||(!feed&&get('sampleAnswer','')))?'Saved summary':feed?'At a glance':'From the archive'}</div><p>${esc(brief)}</p>${button('brief','Summarize with AI')}</section>`}
+ ${lib?'':`<section class="brief">${art}<div class="kicker">${icon('spark')} &nbsp; ${(feed?.brief||(!feed&&get('sampleAnswer','')))?'Saved summary':feed?'At a glance':'From the archive'}</div><p>${esc(brief)}</p><div class="actions">${button('discover','Find papers','spark','solid')}${button('brief','Summarize with AI')}</div></section>`}
  <div class="row between"><h2>${lib?'Downloaded papers':feed?'Latest papers':'Featured papers'}</h2><span class="meta">${papers.length} papers</span></div>
  <section class="list">${papers.map(p=>`<article><div class="row between"><span class="tag ${p.cat==='cs.AI'?'rust':p.cat==='cs.LG'?'blue':''}">${esc(p.cat)}</span><span class="meta">${date(p.date)}</span></div>
  <h3>${esc(p.title)}</h3><div class="meta">${esc(p.authors)} &nbsp;·&nbsp; arXiv ${esc(p.id)}</div><p>${esc(p.summary.length>220?p.summary.slice(0,217)+'…':p.summary)}</p>
@@ -88,7 +89,7 @@ async function account(op='status',value=''){
        if(models.some(m=>m.slug===get(pref,'')))model.value=get(pref,'')
        model.onchange=()=>put(pref,model.value)
        $('send').disabled=sending.has($('log').dataset.key)
-       $('log').scrollTop=$('log').scrollHeight
+       if(!$('log').querySelector('.reply:last-child .recommendations'))$('log').scrollTop=$('log').scrollHeight
        return
      }
      picker.innerHTML='<label>Model<select id="model">'+models.map(m=>'<option value="'+esc(m.slug)+'">'+esc(m.name)+'</option>').join('')+'</select></label>'+button('generate','Generate answer','spark','solid',state.active)
@@ -102,10 +103,14 @@ const sources=key=>get(key+':papers',[])
 const pdfOptions=id=>({url:'papers/'+id,isEvalSupported:false,disableRange:true,disableStream:true})
 let choices=[],attachmentBusy=false
 function available(text=''){
- return localMatches([...Object.values(library).reverse(),...(feed?.papers??samples)],[current.id,...sources($('log').dataset.key)],text)
+ return localMatches([...Object.values(library).reverse(),...(feed?.papers??samples)],[current?.id||'',...sources($('log').dataset.key)],text)
 }
 function sourceBar(){
  const key=$('log').dataset.key
+ for(const b of $('log').querySelectorAll('[data-a=include]')){
+   b.disabled=sources(key).includes(b.dataset.id)
+   b.textContent=b.disabled?'Added ✓':'+ Add to chat'
+ }
  $('sources').innerHTML=sources(key).map(id=>button('detach','× '+library[id].title,'','chip',id)).join('')
 }
 function mention(){
@@ -124,7 +129,7 @@ function suggestPapers(){
 function browse(text){
  picker.innerHTML='<div class="row between"><h2>Add papers</h2>'+button('dismiss','Done','','solid')+'</div>'+
  '<p>Choose up to four papers for this chat. Adding downloads the PDF to your library.</p>'+
- '<input aria-label="Search papers" id="terms" maxlength="140" value="'+esc(text||keywords(current))+'" placeholder="Title, keywords or arXiv ID">'+
+ '<input aria-label="Search papers" id="terms" maxlength="140" value="'+esc(text||(current?keywords(current):topics[0]))+'" placeholder="Title, keywords or arXiv ID">'+
  '<div class="actions">'+button('related','Related works','','solid')+button('critical','Critiques & replications')+button('local','Library & feed')+'</div>'+
  '<div id="results"></div>'
  picker.showModal()
@@ -144,7 +149,7 @@ async function findPapers(mode){
    else{
      const xml=await request('related',query(text,critical))
      if(n!==searchIndex||!picker.open)return
-     results=localMatches(parse(xml),[current.id,...sources($('log').dataset.key)],'')
+     results=localMatches(parse(xml),[current?.id||'',...sources($('log').dataset.key)],'')
    }
    choices=results
    const label=mode==='local'?'Library & feed':critical?'Possible critiques & replications':'Related works on arXiv'
@@ -153,9 +158,9 @@ async function findPapers(mode){
     (choices.map(p=>'<article><div class="row between"><span class="meta">'+esc(p.cat)+' · '+esc(p.id)+'</span>'+button('attach','Add','plus','',p.id)+'</div><h3>'+esc(p.title)+'</h3><div class="meta">'+esc(p.authors)+' · '+date(p.date)+'</div><details><summary>Abstract</summary><p>'+esc(p.summary)+'</p></details></article>').join('')||'<p>No other matches. Try fewer keywords or a different search.</p>')
  }catch(e){if(n===searchIndex)area.textContent=e.message}
 }
-async function attach(id,b){
+async function attach(id,b,chosen){
  if(attachmentBusy)return
- const key=$('log').dataset.key, ids=sources(key), p=choices.find(x=>x.id===id)
+ const key=$('log').dataset.key, ids=sources(key), p=chosen||choices.find(x=>x.id===id)
  if(!p||ids.includes(id))return
  if(ids.length>=4){alert('Remove a paper to add another.');return}
  const field=$('question'), match=mention()
@@ -213,33 +218,87 @@ async function viewCitation(value){
  }catch{preview.textContent='Could not open this citation. Check the page number in your library.'}
  finally{if(pdf)await pdf.destroy()}
 }
+// The original v0.5 chat key is the first thread. No migration or copying required.
+const scope=()=>current?'chat:'+current.id:'discovery'
+function sessions(){
+ const root=scope()
+ return get(root+':sessions',{active:root,keys:[root]})
+}
+function switchThread(key){
+ const state=sessions()
+ if(!key){
+   const active=state.active
+   if(!get(active,[]).length&&!sources(active).length&&!get(active+':draft',''))return
+   key=scope()+':thread:'+crypto.randomUUID()
+   state.keys.unshift(key)
+ }
+ if(!state.keys.includes(key))return
+ state.active=key
+ put(scope()+':sessions',state)
+ if(picker.open)picker.close()
+ chat()
+}
+function historyPanel(){
+ const state=sessions()
+ const rows=state.keys.map(key=>{
+   const turns=get(key,[])
+   const title=turns[0]?.question||get(key+':draft','')||'New chat'
+   const stamp=turns.at(-1)?.time
+   return '<button class="thread" data-a="resume" data-v="'+esc(key)+'"><span>'+esc(title.slice(0,120))+'</span><small>'+
+     (key===state.active?'Active · ':'')+turns.length+(turns.length===1?' question':' questions')+(stamp?' · '+date(stamp):'')+'</small></button>'
+ })
+ picker.innerHTML='<div class="row between"><h2>Chat history</h2>'+button('dismiss','Done')+'</div><p>'+esc(current?.title||'Research on the main page')+'</p>'+rows.join('')
+ picker.showModal()
+ picker.scrollTop=0
+}
+function recommendations(turn,index,key){
+ if(!turn.results)return ''
+ return '<div class="recommendations">'+turn.results.map((p,n)=>{
+   const ref=index+'/'+n, added=sources(key).includes(p.id)
+   return '<article><div class="kicker">arXiv · '+esc(p.id)+'</div><h3>'+esc(p.title)+'</h3><div class="meta">'+esc(p.authors)+' · '+date(p.date)+'</div>'+
+    (p.reason?'<p>'+esc(p.reason)+'</p>':'')+'<details><summary>Abstract</summary>'+esc(p.summary)+'</details><div class="actions">'+
+    '<button class="solid" data-a="include" data-id="'+esc(p.id)+'" data-v="'+ref+'" '+(added?'disabled':'')+'>'+(added?'Added ✓':'+ Add to chat')+'</button>'+
+    button('openresult','Read paper','','flat',ref)+'</div></article>'
+ }).join('')+'</div>'
+}
+function initialChat(){
+ const hints=current?['Explain this page in plain language.','Find related papers.','Find papers that challenge this paper’s main claim.']:
+    ['Find recent research on '+topics[0]+'.','Find papers on efficient attention in transformers.']
+ return '<div class="intro"><h3>'+(current?'Ask about this paper':'What are you researching?')+'</h3><p>Ask for related work or conflicting evidence. Add a result to bring its PDF into this chat.</p>'+hints.map(t=>button('suggest',t)).join('')+'</div>'
+}
 const sending=new Set()
+const progressText=new Map()
+panel.addEventListener('click',e=>{
+ if(e.target===panel&&$('log')&&e.clientX<panel.getBoundingClientRect().left)panel.close()
+})
 function transcript(key){
  const log=$('log')
  if(!panel.open||!log||log.dataset.key!==key)return
  const turns=get(key,[])
  const waiting=sending.has(key)
- const legacy=get(markKey()+'answer','')
- const cite=(text,ids=[])=>esc(text).replace(/\[([\w./-]+) p\.\s*(\d+)\]/gi,(s,id,n)=>ids.includes(id)?button('reference',s,'','citation',id+' '+n):s).replace(/\[p\.\s*(\d+)\]/gi,(s,n)=>Number(n)>0&&Number(n)<=doc.numPages?button('source',s,'','citation',n):s)
- log.innerHTML=(!turns.length?'<div class="intro"><h3>What would you like to understand?</h3><p>Ask about this page or the paper as a whole. You can keep asking follow-ups as you read.</p>'+button('suggest','Explain this page in plain language.')+button('suggest','What evidence supports the main claim?')+'</div>':'')+
+ const legacy=current&&key===scope()?get(markKey()+'answer',''):''
+ const cite=(text,ids=[])=>esc(text).replace(/\[([\w./-]+) p\.\s*(\d+)\]/gi,(s,id,n)=>ids.includes(id)?button('reference',s,'','citation',id+' '+n):s).replace(/\[p\.\s*(\d+)\]/gi,(s,n)=>Number(n)>0&&Number(n)<=doc?.numPages?button('source',s,'','citation',n):s)
+ log.innerHTML=(!turns.length?initialChat():'')+
  (legacy?'<details><summary>Earlier saved answer on this page</summary>'+esc(legacy)+'</details>':'')+
- turns.map((t,i)=>'<section class="question"><strong>You · PDF page '+t.page+'</strong><div>'+esc(t.question)+'</div>'+(t.ids?.length?'<small>Also used · '+t.ids.map(id=>esc(library[id]?.title||id)).join(' · ')+'</small>':'')+'</section>'+
+ turns.map((t,i)=>'<section class="question"><strong>You'+(t.page?' · PDF page '+t.page:'')+'</strong><div>'+esc(t.question)+'</div>'+(t.ids?.length?'<small>Also used · '+t.ids.map(id=>esc(library[id]?.title||id)).join(' · ')+'</small>':'')+'</section>'+
  '<section class="reply"><strong>'+icon('spark')+' ChatGPT</strong><div>'+
- (t.answer?cite(t.answer,t.ids):waiting?'Reading the paper…':esc(t.error||'Request interrupted.')+' '+button('retry','Retry'))+
- '</div></section>').join('')
+ (t.answer?cite(t.answer,t.ids):waiting?esc(progressText.get(key)||'Thinking…'):esc(t.error||'Request interrupted.')+' '+button('retry','Retry'))+
+ '</div>'+recommendations(t,i,key)+'</section>').join('')
  $('question').disabled=waiting
  $('send').disabled=waiting||!$('model')
  $('clear').disabled=waiting||!turns.length
- log.scrollTop=log.scrollHeight
+ if(turns.at(-1)?.results)log.scrollTop=log.querySelector('.reply:last-child').offsetTop
+ else log.scrollTop=log.scrollHeight
 }
 function chat(){
- const key='chat:'+current.id
- dialog('Paper chat','<div class="paperTitle">'+esc(current.title)+' · PDF page '+page+'</div>'+
+ const key=sessions().active
+ dialog(current?'Paper chat':'Research chat','<div class="paperTitle">'+(current?esc(current.title)+' · PDF page '+page:'Search arXiv and compare papers')+'</div>'+
+ '<div class="threadBar">'+button('newthread','New chat','plus','flat')+button('history','History','','flat')+'</div>'+
  '<div id="log" role="log" data-key="'+esc(key)+'"></div>'+
  '<section id="account"></section>'+
- '<div id="addrow">'+button('at','@ Mention','','flat')+button('browse','Find related papers','plus','flat')+'</div><div id="sources"></div><div id="mentions" hidden></div>'+
+ '<div id="addrow">'+button('at','@ Mention','','flat')+button('browse',current?'Find related papers':'Browse arXiv','plus','flat')+'</div><div id="sources"></div><div id="mentions" hidden></div>'+
  '<div class="compose"><textarea aria-label="Question" maxlength="4000" id="question" rows="2" placeholder="Ask a question or type @ to add a paper…">'+esc(get(key+':draft',''))+'</textarea><button class="solid" id="send" data-a="send" disabled>Send</button></div>'+
- '<div class="between row meta"><span>Uses your ChatGPT plan. Sends paper excerpts and recent chat. Saved on this device.</span><button class="flat" id="clear" data-a="clear">Clear chat</button></div>')
+ '<div class="between row meta"><span>Uses your plan. Search terms go to arXiv. Chats save locally.</span><button class="flat" id="clear" data-a="clear">Delete chat</button></div>')
  sourceBar()
  $('question').oninput=e=>{put(key+':draft',e.target.value);suggestPapers()}
  $('question').onkeydown=e=>{
@@ -260,7 +319,7 @@ async function sendChat(retry){
  if(!retry&&!question){$('question').focus();return}
  if(!retry){
    if(turns.length&&!turns.at(-1).answer)turns.pop()
-   turns.push({page,question,ids:sources(key)})
+   turns.push({page:paper?page:null,question,ids:sources(key),time:Date.now()})
    $('mentions').hidden=true
    $('question').value=''
    localStorage.removeItem(key+':draft')
@@ -273,10 +332,14 @@ async function sendChat(retry){
  transcript(key)
  try{
    const extras=await extraContext(turn.ids,turns)
-   const input=await paperMessages(pdf,paper,turns,extras)
-   turn.answer=await request('generate',JSON.stringify({client,model,input}))
+   const input=paper?await paperMessages(pdf,paper,turns,extras):discoveryMessages(turns,extras,topics)
+   const generate=messages=>request('generate',JSON.stringify({client,model,input:messages}))
+   const search=async terms=>parse(await request('related',terms))
+   const progress=msg=>{progressText.set(key,msg);transcript(key)}
+   Object.assign(turn,await respond({input,turns,paper,generate,search,progress}))
  }catch(e){turn.error=e.message}
  finally{
+   progressText.delete(key)
    sending.delete(key)
    put(key,turns)
    transcript(key)
@@ -450,14 +513,34 @@ document.addEventListener('click',async e=>{
  field.value=field.value.replaceAll('@['+library[v].title+'] ','')
  put(key+':draft',field.value)
  sourceBar();suggestPapers();break}
+ case 'discover':chat();break
+ case 'history':historyPanel();break
+ case 'newthread':switchThread();break
+ case 'resume':switchThread(v);break
+ case 'include':case 'openresult':{
+ const [i,j]=v.split('/')
+ const result=get($('log').dataset.key,[])[i].results[j]
+ if(a==='include')await attach(result.id,b,result)
+ else{
+   if(opening||busy||attachmentBusy)return
+   panel.close()
+   if(current)back()
+   await openPaper(result,true)
+ }
+ break}
  case 'ask':if(context)chat();break
  case 'suggest':$('question').value=b.textContent;$('question').focus();break
  case 'send':case 'retry':await sendChat(a==='retry');break
  case 'source':panel.close();page=Number(v);await render();break
  case 'clear':{
  const key=$('log').dataset.key
- if(!sending.has(key)&&confirm('Delete this paper’s conversation from this device?')){
-   localStorage.removeItem(key);localStorage.removeItem(key+':papers');sourceBar();localStorage.removeItem(key+':draft');$('question').value='';transcript(key)
+ if(!sending.has(key)&&confirm('Delete only this conversation from this device?')){
+   localStorage.removeItem(key);localStorage.removeItem(key+':papers');localStorage.removeItem(key+':draft')
+   const state=sessions()
+   state.keys=state.keys.filter(k=>k!==key)
+   if(!state.keys.length)state.keys=[scope()]
+   state.active=state.keys[0]
+   put(scope()+':sessions',state);chat()
  }
  break}
  }

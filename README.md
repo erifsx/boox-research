@@ -1,4 +1,4 @@
-# Folio Ink 0.5
+# Folio Ink 0.6
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
 
@@ -12,19 +12,19 @@ Portrait renders of the bundled interface in Chromium at 1860 × 2480. The brief
 
 ## Try it
 
-1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.5/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `89409d3f904a13f59e0f8202052f825e9cece0f657bfb17c9b97873d121a4826`.
+1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.6/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `77fafdc0366416ddabb6860bdb0dc5c53e419ac8db20322f06481e27922966d5`.
 2. The sample edition starts with three older papers. Tap Refresh to fetch up to 40 newest submissions across the selected topics. Tap + Topics to replace the AI, language and machine learning categories with your categories or search phrases. Topics are combined with OR. Filters apply within this batch. arXiv updates on its own publication schedule.
 3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. Use Pan to scroll, the percentage button to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes the last stroke on that page. Note stores one editable note per page.
 4. Marks are local overlays, separate from the PDF, and keyed by arXiv version. There is no export, sync or native Boox low-latency pen integration. Uninstalling or clearing storage loses the library and marks. WebView storage limits apply to notes and strokes. PDFs are limited to 100 MB each.
 
 ## AI on the Boox
 
-Install v0.5 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
+Install v0.6 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
 
 1. Open the sliders in the top right or choose **Summarize with AI** or **Paper chat** on a paper.
 2. Tap **Continue with ChatGPT**, complete authorization in your system browser and allow ChatGPT plan usage. Return to Folio Ink after the browser callback. If Android stopped the app, start sign-in again. Use the saved account button for later sign-ins.
 3. In **Paper chat**, type your first question and tap **Send**. Continue in the same thread on any page. Each question and answer saves automatically on this device under the paper’s arXiv identifier and version. Reopen the paper and tap **Paper chat** to resume. Tap a citation such as [p. 3] to check the PDF. Model citations can be wrong.
-4. **Clear chat** deletes the conversation for that paper. Older v0.3 answers are still available on their original page. In-app threads are local, shared by users of this app installation and separate from ChatGPT website history. Uninstalling or clearing app data deletes them.
+4. **Delete chat** deletes only the selected conversation. Older v0.3 answers are still available on their original page. In-app threads are local, shared by users of this app installation and separate from ChatGPT website history. Uninstalling or clearing app data deletes them.
 5. For the feed, review the prompt, select a model, tap **Generate answer**, then **Save to briefing**. A refresh replaces the briefing.
 
 [See the paper chat screenshot with simulated replies](docs/Chat.png)
@@ -35,13 +35,27 @@ The system browser returns to a temporary loopback listener on this tablet. Foli
 
 [View the sign-in screen](docs/Ask.png)
 
+## Conversational search
+
+Tap **Find papers** on the briefing to open a research chat from the right edge. Ask for papers on a topic and narrow the search with follow-ups. In **Paper chat**, try “Find replication studies that question this paper’s conclusions.” The model can use the current paper and conversation to choose search terms. These terms go to arXiv. Search and ranking can use two model requests under your plan.
+
+Folio Ink checks suggestions against returned arXiv records. Ranking uses abstract excerpts, so review evidence before concluding that papers disagree. Tap **Add to chat** to download a suggested PDF, attach it for future questions and keep it in your library. **Read paper** opens that paper in its own reader.
+
+Each paper and the main page have separate chat histories. Closing the drawer keeps your active conversation. **New chat** starts with no attached papers and keeps the previous thread in **History**. Select an older conversation to resume it with its attachments. Existing v0.5 threads are available as the first chats. History is local to this app installation.
+
+| Main page | Dissent search | History |
+| --- | --- | --- |
+| ![Research chat](docs/Discovery.png) | ![Evidence search](docs/Dissent.png) | ![Thread picker](docs/History.png) |
+
+These interface renders use simulated model responses and recorded arXiv results.
+
 ## Compare papers
 
 Type **@** in Paper chat and choose a title from your library or feed. Search by title, first author or arXiv ID. **Find related papers** starts a relevance-ranked arXiv search with suggested keywords. Edit them and tap **Related works** to refine the results. **Critiques & replications** looks for words like replication, critique and limitations. Results are candidates for review. A keyword match alone does not establish disagreement.
 
 Expand abstracts and tap **Add** to download a PDF. Up to four extra papers stay attached per chat. On Send, each adds its title, abstract and up to 12,000 characters of PDF excerpts, including its opening page when readable. Larger contexts can use more plan allowance. Tap an additional paper’s citation to preview the referenced page. Verify citations against the original.
 
-Tap × on a paper to remove its excerpts from future requests. Previous exchanges can still mention that work. Clear chat removes the thread and attachments while keeping downloaded papers in your library.
+Tap × on a paper to remove its excerpts from future requests. Previous exchanges can still mention that work. Delete chat removes the thread and attachments while keeping downloaded papers in your library.
 
 | Mention | Search | Comparison with simulated replies |
 | --- | --- | --- |

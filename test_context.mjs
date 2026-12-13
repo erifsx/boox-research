@@ -29,3 +29,12 @@ assert.match(query('attention transformer',true),/replication/)
 assert.equal(query('arXiv:2209.15001v3',false),'id:2209.15001v3')
 assert.deepEqual(localMatches([{id:'1234.5678v1',title:'A paper'}],['1234.5678v2'],'paper'),[])
 console.log('Reference and search tests passed')
+import {respond,discoveryMessages} from './assets/discovery.js'
+const ask=[{question:'find critiques',ids:[]}]
+const params={turns:ask,input:discoveryMessages(ask,[],[]),progress:()=>{},
+ search:async q=>{assert.match(q,/critique/);return [{id:'1234.12345v2',title:'Verified title',summary:'Abstract'}]},
+ generate:async m=>m[0].content.startsWith('Select up to')?'{"picks":[{"index":500,"reason":"out of range"},{"index":1,"title":"fake","reason":"test"}]}':'{"search":"attention","critical":true}'}
+const picks=await respond(params)
+assert.deepEqual(picks.results.map(p=>p.title),['Verified title'])
+assert.equal((await respond({...params,generate:async()=> 'Ordinary reply'})).answer,'Ordinary reply')
+console.log('Verified result selection and ordinary conversation passed')

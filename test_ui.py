@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     p.add_init_script("""window.Ink={request(k,op,data){reply(k,true,op==='search'?'<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>https://arxiv.org/abs/1706.03762v1</id><title>Test paper</title><category term="cs.CL"/><author><name>Tester</name></author><summary>Test abstract</summary><published>2017-06-12</published></entry></feed>':data)}}""")
     p.goto('https://appassets.androidplatform.net/index.html')
     def click(title):p.get_by_role('button',name=title,exact=True).first.click()
-    def shot(name):p.screenshot(path=out/(name+'.png'))
+    def shot(name):p.wait_for_timeout(210);p.screenshot(path=out/(name+'.png'))
     p.wait_for_selector('article')
     shot('Briefing')
     click('Read paper')
@@ -49,6 +49,13 @@ with sync_playwright() as pw:
         if(op==='generate'){
           const {input}=JSON.parse(data)
           window.sent.push(input)
+          if(input[0].content.startsWith('Select up to')){
+            const critical=JSON.parse(input[1].content).critical
+            return reply(k,true,JSON.stringify({picks:critical?
+              [{index:2,reason:'Revisits how transformers handle stereo matching. A test in a different setting, rather than a direct refutation.'}]:
+              [{index:1,reason:'Uses dilated neighborhoods to expand the receptive field without dense attention over the whole image.'},{index:3,reason:'Explores attention masks for 3D scenes.'}]}))
+          }
+          if(input.at(-1).content.includes('Find papers'))return reply(k,true,JSON.stringify({search:'attention transformer',critical:input.at(-1).content.includes('challenge')}))
           if(input[1].content.includes('2209.15001v3'))return reply(k,true,'The original Transformer connects positions using self-attention [p. 1]. Dilated Neighborhood Attention Transformer applies attention to selected image neighborhoods at different spacings [2209.15001v3 p. 1]. This is an extension for vision, not a direct test of the translation results.')
           return reply(k,true,input.length===3?'The Transformer uses attention instead of recurrence or convolution to connect tokens. This lets it process a sequence in parallel during training. [p. 1]':'During training, a recurrent network must finish one step before starting the next. Self-attention computes the connections between all positions in one operation. That removes the sequential bottleneck within each layer. [p. 2]')
         }
@@ -132,6 +139,21 @@ with sync_playwright() as pw:
         click('Send')
         p.wait_for_selector('#log .reply:nth-of-type(8) .citation')
         assert json.loads(p.evaluate('sent[2][1].content').split(': ',1)[1])['additional']==[]
+        click('New chat')
+        assert p.locator('#log .question').count()==0
+        p.locator('#question').fill('Find papers that challenge the efficiency of attention.')
+        click('Send')
+        p.wait_for_selector('.recommendations article')
+        assert 'critique' in p.evaluate('lastQuery')
+        shot('Dissent')
+        click('History')
+        assert p.locator('.thread').count()==2
+        shot('History')
+        p.locator('.thread').last.click()
+        assert p.locator('#log .question').count()==4
+        click('Close')
+        click('Paper chat')
+        assert p.locator('#log .question').count()==4
     click('[p. 1]')
     p.wait_for_timeout(650)
     assert p.locator('[data-a=jump]').inner_text().startswith('1 /')
@@ -147,6 +169,34 @@ with sync_playwright() as pw:
     assert p.locator('#log .reply').count()==0
     click('Close')
     click('Back')
+    if len(sys.argv)>6:
+        click('Find papers')
+        p.wait_for_selector('#model')
+        assert p.locator('#log .question').count()==0
+        p.locator('#question').fill('Find papers about efficient attention in vision transformers.')
+        click('Send')
+        p.wait_for_selector('.recommendations article')
+        assert p.locator('#panel').bounding_box()['x']>100
+        shot('Discovery')
+        click('+ Add to chat')
+        p.wait_for_selector('#sources .chip')
+        p.locator('#question').fill('What does the first one do differently?')
+        click('Send')
+        p.wait_for_selector('#log .reply:nth-of-type(4) .citation')
+        assert 'Dilated Neighborhood' in p.evaluate('sent.at(-1)[3].content')
+        assert '2209.15001v3' in p.evaluate('sent.at(-1)[1].content')
+        click('New chat')
+        assert p.locator('#sources .chip').count()==0
+        click('Close')
+        p.reload()
+        p.wait_for_selector('article')
+        p.evaluate(mock)
+        click('Find papers')
+        assert p.locator('#log .question').count()==0
+        click('History')
+        p.locator('.thread').last.click()
+        assert p.locator('#sources .chip').count()==1
+        click('Close')
     if len(sys.argv)>3:
         import json
         p.add_init_script("window.Ink={request(k,op,data){reply(k,true,"+json.dumps(pathlib.Path(sys.argv[3]).read_text())+")}}")

@@ -82,3 +82,22 @@ dialog:has(#log) #account p{margin:0}
 dialog:has(#results){width:min(92%,760px)}
 #sources .chip:only-child{grid-column:1/-1}
 @media(max-height:740px){#mentions:not([hidden]){position:absolute;bottom:80px;left:10px;right:10px;max-height:40dvh;z-index:3}#sources{max-height:50px;overflow:auto}}
+.brief .actions{position:relative;max-width:74%}
+.brief .solid{background:var(--green);color:white}
+dialog[open]:has(#log){position:fixed;inset:0 0 0 auto;margin:0;border:0;border-left:2px solid var(--green);border-radius:0;width:clamp(490px,64vw,720px);max-width:100vw;height:100dvh;max-height:100dvh;padding:18px 22px;animation:enter-chat 150ms ease-out}
+dialog:has(#log)::backdrop{background:#16251e25}
+@keyframes enter-chat{from{transform:translateX(100%)}to{transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){dialog[open]:has(#log){animation:none}}
+.threadBar{display:flex;justify-content:space-between;color:var(--green);border-bottom:1px solid var(--line)}
+.thread{display:block;text-align:left;width:100%;margin:10px 0;overflow-wrap:anywhere}
+.thread small{display:block;margin-top:6px;color:var(--green)}
+#log{position:relative}
+#log .recommendations{white-space:normal}
+.recommendations article{padding:16px 0}
+.recommendations h3{font-size:22px}
+.recommendations article p,.recommendations details{margin:10px 0}
+.recommendations summary{font-size:16px;color:var(--green);font-weight:bold}
+dialog:has(#log) #account{gap:4px}
+#log+#account #models{min-width:100px}
+@media(max-height:740px){dialog[open]:has(#log){padding:5px 12px}.threadBar{position:absolute;top:5px;right:65px;gap:10px;border:0}.threadBar button{font-size:14px}.paperTitle{display:none}dialog:has(#log) h2{font-size:20px}}
+@media(max-width:480px){.brief .actions{max-width:100%}#addrow button{font-size:14px}dialog[open]:has(#log){padding:8px 10px}}
