@@ -267,7 +267,7 @@ final class Plan {
             JSONObject req=new JSONObject(data);
             check(client.equals(req.getString("client")),"Account changed. Reopen the prompt.");
             JSONObject body=new JSONObject().put("model",req.getString("model")).put("store",false).put("stream",true)
-                .put("input",new JSONArray().put(new JSONObject().put("role","user").put("content",req.getString("prompt"))));
+                .put("input",req.has("input")?req.getJSONArray("input"):new JSONArray().put(new JSONObject().put("role","user").put("content",req.getString("prompt"))));
             return http(API+"/responses",token,body.toString());
         }else check(op.equals("status"),"Unknown action");
         JSONObject status=new JSONObject().put("active",db.optString("active",""));

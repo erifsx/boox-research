@@ -56,3 +56,19 @@ footer{display:flex;align-items:center;justify-content:center;gap:16px;padding:7
 @media(max-width:700px){body{font-size:16px}header{height:auto;flex-wrap:wrap;gap:4px;padding:10px 0}.brand{font-size:24px}header button{font-size:14px}.hero{flex-wrap:wrap}.brief p{width:100%;font-size:19px}.brief .land{width:26%}.tools button{font-size:14px;padding:6px}.actions{gap:6px}h3{font-size:23px}nav button{font-size:14px;padding:6px 10px}}
 select{display:block;font:inherit;color:inherit;background:white;border:1px solid;border-radius:6px;min-height:46px;width:100%;padding:8px}
 details{margin-top:20px}summary{cursor:pointer}#account{border-block:1px solid var(--line);padding:8px 0}
+dialog[open]:has(#log){display:flex;flex-direction:column;width:min(95%,760px);height:90dvh;max-height:94dvh;padding:18px 24px}
+.paperTitle{font:18px/1.4 Georgia,serif;border-bottom:1px solid;padding:5px 0 14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0}
+#log{overflow:auto;flex:1;padding:10px 6px;min-height:90px}
+#log section{padding:15px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:18px}
+#log strong{display:block;font-size:15px;color:var(--green);margin-bottom:6px}
+.question{margin-left:12%!important;background:#e1eee7;border:1px solid #719388;border-radius:10px 10px 0 10px}
+.reply{border-left:3px solid #b65f36}
+.citation{color:var(--green);padding:1px 5px;min-height:28px;border:0;text-decoration:underline}
+.intro{padding:28px 10px}.intro button{margin:6px 6px 0 0;text-align:left}
+dialog:has(#log) #account{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;max-height:25dvh;overflow:auto}
+dialog:has(#log) #account p{margin:0}
+#log+#account #models{flex:1;min-width:120px}
+.compose{display:flex;align-items:center;gap:12px;margin:8px 0}
+.compose textarea{margin:0;resize:none}
+#clear{flex:none}
+@media(max-height:620px){dialog[open]:has(#log){height:97dvh;padding:6px 12px}.paperTitle,.compose+.meta{display:none}.compose textarea{height:48px}}

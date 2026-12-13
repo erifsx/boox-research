@@ -38,53 +38,69 @@ with sync_playwright() as pw:
     p.locator('#note').fill('Compare self-attention with recurrence.')
     click('Save note')
     shot('Annotated')
-    click('Ask AI')
-    click('Review prompt')
-    assert 'Attention Is All You Need' in p.locator('#prompt').input_value()
-    p.evaluate('''() => {
+    mock="""() => {
       const orig=Ink.request
-      let active=''
+      window.sent=[]
       Ink.request=(k,op,data)=>{
-        if(op==='login')active='demo'
+        if(op==='login')localStorage.setItem('demoLogin','demo')
+        const active=localStorage.getItem('demoLogin')||''
         if(['status','login'].includes(op))return reply(k,true,JSON.stringify({active,accounts:active?[{id:active,label:'Test account'}]:[],welcome:op==='login'}))
-        if(op==='models')return reply(k,true,JSON.stringify([{name:'Test model',slug:'test'}]))
-        if(op==='generate' && JSON.parse(data).model==='test')return reply(k,true,'Test answer for page one')
+        if(op==='models')return reply(k,true,JSON.stringify([{name:'Demo model · simulated',slug:'test'}]))
+        if(op==='generate'){
+          const {input}=JSON.parse(data)
+          window.sent.push(input)
+          return reply(k,true,input.length===3?'The Transformer uses attention instead of recurrence or convolution to connect tokens. This lets it process a sequence in parallel during training. [p. 1]':'During training, a recurrent network must finish one step before starting the next. Self-attention computes the connections between all positions in one operation. That removes the sequential bottleneck within each layer. [p. 2]')
+        }
         orig(k,op,data)
       }
-    }''')
-    click('Close')
-    click('Ask AI')
-    click('Review prompt')
+    }"""
+    p.evaluate(mock)
+    click('Paper chat')
     p.wait_for_selector('text=Continue with ChatGPT')
     shot('Ask')
     click('Continue with ChatGPT')
     click('Got it')
-    click('Generate answer')
-    assert p.locator('#response').input_value()=='Test answer for page one'
-    p.locator('summary').click()
-    click('Copy & open Codex')
-    p.locator('#response').fill('Test answer for page one')
-    click('Save to page')
+    p.locator('#question').fill('What is the main idea of this paper?')
+    click('Send')
+    p.wait_for_selector('text=The Transformer uses attention')
+    first=p.evaluate("sent[0]")
+    assert 'Attention Is All You Need' in first[1]['content'] and '"page":2' in first[1]['content']
+    click('Close')
     click('Next')
     p.wait_for_timeout(600)
     click('Back')
     p.reload()
+    p.wait_for_selector('article')
+    p.evaluate(mock)
     click('Library')
     shot('Library')
     click('Continue reading')
     p.wait_for_selector('canvas[width]')
     assert p.locator('[data-a=jump]').inner_text().startswith('2 /')
-    click('Prev')
-    p.wait_for_timeout(600)
+    click('Paper chat')
+    p.wait_for_selector('text=The Transformer uses attention')
+    p.locator('#question').fill('Why does that make training faster?')
+    click('Send')
+    p.wait_for_selector('text=During training, a recurrent')
+    sent=p.evaluate('sent[0]')
+    assert sent[2]==first[-1] and sent[3]['role']=='assistant' and 'Transformer uses' in sent[3]['content']
+    assert 'page 2' in sent[-1]['content']
+    shot('Chat')
+    click('[p. 1]')
+    p.wait_for_timeout(650)
+    assert p.locator('[data-a=jump]').inner_text().startswith('1 /')
     assert p.locator('#marks').evaluate("c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x)")
-    click('Ask AI')
-    p.wait_for_selector('text=Test answer for page one')
-    click('Close')
     click('View note')
     assert 'recurrence' in p.locator('#note').input_value()
     click('Close')
     click('Back')
     click('Briefing')
+    p.get_by_role('button',name='Read paper',exact=True).nth(1).click()
+    p.wait_for_selector('canvas[width]')
+    click('Paper chat')
+    assert p.locator('#log .reply').count()==0
+    click('Close')
+    click('Back')
     if len(sys.argv)>3:
         import json
         p.add_init_script("window.Ink={request(k,op,data){reply(k,true,"+json.dumps(pathlib.Path(sys.argv[3]).read_text())+")}}")
