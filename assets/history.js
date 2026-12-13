@@ -2,16 +2,22 @@
 export function belongsTo(key,root){
  return key===root||key.startsWith(root+':')
 }
+function requireScope(root){
+ if(root!=='discovery'&&!/^chat:(?:[a-zA-Z.-]+\/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?$/.test(root)){
+   throw Error('A paper or main-page history is required')
+ }
+}
 export function historyKeys(storage,root){
- return Object.keys(storage).filter(key=>root?belongsTo(key,root):
-   key.startsWith('chat:')||belongsTo(key,'discovery'))
+ requireScope(root)
+ return Object.keys(storage).filter(key=>belongsTo(key,root))
 }
 export function removeHistory(storage,root,thread,state){
- if(!thread){
+ requireScope(root)
+ if(thread===null){
    for(const key of historyKeys(storage,root))storage.removeItem(key)
    return
  }
- if(!root||!state.keys.includes(thread)||!belongsTo(thread,root))throw Error('Unknown conversation')
+ if(!thread||!state.keys.includes(thread)||!belongsTo(thread,root))throw Error('Unknown conversation')
  // A legacy first thread uses the root itself. Its sibling threads share that prefix.
  for(const suffix of ['',':papers',':draft'])storage.removeItem(thread+suffix)
  const keys=state.keys.filter(key=>key!==thread)

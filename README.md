@@ -1,4 +1,4 @@
-# Folio Ink 0.7
+# Folio Ink 0.8
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
 
@@ -12,14 +12,14 @@ Portrait renders of the bundled interface in Chromium at 1860 × 2480. The brief
 
 ## Try it
 
-1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.7/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `040dcc425ba4caeebbf985168dffa0b10a3aa5d6681e76dcf7f6f5fe3cce47c5`.
+1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.8/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `03cb032a5a95efd8912aa3a56387273ca6362bb60eb0a808ce9c93ce1899614c`.
 2. The sample edition starts with three older papers. Tap Refresh to fetch up to 40 newest submissions across the selected topics. Tap + Topics to replace the AI, language and machine learning categories with your categories or search phrases. Topics are combined with OR. Filters apply within this batch. arXiv updates on its own publication schedule.
 3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. Use Pan to scroll, the percentage button to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes the last stroke on that page. Note stores one editable note per page.
 4. Marks are local overlays, separate from the PDF, and keyed by arXiv version. There is no export, sync or native Boox low-latency pen integration. Uninstalling or clearing storage loses the library and marks. WebView storage limits apply to notes and strokes. PDFs are limited to 100 MB each.
 
 ## AI on the Boox
 
-Install v0.7 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
+Install v0.8 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
 
 1. Open the sliders in the top right or choose **Summarize with AI** or **Paper chat** on a paper.
 2. Tap **Continue with ChatGPT**, complete authorization in your system browser and allow ChatGPT plan usage. Return to Folio Ink after the browser callback. If Android stopped the app, start sign-in again. Use the saved account button for later sign-ins.
@@ -55,11 +55,10 @@ Open **History** in Paper chat or Research chat. Each action asks for confirmati
 
 - **Delete** beside a thread removes that conversation. The active thread remains open unless you delete it.
 - **Delete all chats for this paper** or **Delete all main-page chats** clears only that history.
-- **Delete all chats on this device** clears every Folio Ink thread for every paper and the main page across accounts in this installation.
 
 Deletion removes the selected local messages, recommendations, drafts and attachment links. It keeps downloaded PDFs, notes, highlights and older standalone page answers. It does not delete data from ChatGPT or other devices. If a selected chat has a pending request, wait for it to finish before deleting.
 
-[History controls](docs/History.png) · [Device-wide confirmation](docs/DeleteAll.png)
+[History controls](docs/History.png) · [Paper confirmation](docs/DeletePaper.png) · [Main-page confirmation](docs/DeleteMain.png)
 
 ## Compare papers
 

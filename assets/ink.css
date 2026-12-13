@@ -106,4 +106,3 @@ dialog:has(#log) #account{gap:4px}
 .danger{color:#85371f;border-color:#953e25}
 .erase{background:#85371f;color:white;border-color:#85371f}
 .historyBulk{padding:20px 0 12px;border-top:1px solid var(--line);margin-top:12px}
-.deviceDelete button{padding-left:0}

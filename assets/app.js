@@ -254,8 +254,7 @@ function historyPanel(){
  })
  const stored=historyKeys(localStorage,scope()).some(k=>!k.endsWith(':sessions'))
  picker.innerHTML='<div class="row between"><h2>Chat history</h2>'+button('dismiss','Done')+'</div><p>'+esc(current?.title||'Research on the main page')+'</p>'+
-   (stored?rows.join('')+'<div class="historyBulk">'+button('removeScope',current?'Delete all chats for this paper':'Delete all main-page chats','','danger')+'</div>':'<p>No saved conversations here.</p>')+
-   '<div class="deviceDelete">'+button('removeDevice','Delete all chats on this device','','flat danger')+'</div>'
+   (stored?rows.join('')+'<div class="historyBulk">'+button('removeScope',current?'Delete all chats for this paper':'Delete all main-page chats','','danger')+'</div>':'<p>No saved conversations here.</p>')
  if(!picker.open)picker.showModal()
  picker.scrollTop=0
 }
@@ -263,10 +262,10 @@ function confirmRemoval(mode,key=''){
  const root=scope()
  const fromHistory=picker.open
  const cancel=fromHistory?'history':'dismiss'
- const single=mode==='thread', global=mode==='device'
- const title=single?'Delete this chat?':global?'Delete all chats on this device?':current?'Delete all chats for this paper?':'Delete all main-page chats?'
- const target=single?'“'+threadTitle(key)+'”':global?'This includes every paper and the main-page research chat, across all accounts in this installation.':current?'Only conversations for “'+current.title+'” will be removed.':'Only main-page research conversations will be removed.'
- const blocked=attachmentBusy||[...sending].some(k=>global||(single?k===key:belongsTo(k,root)))
+ const single=mode==='thread'
+ const title=single?'Delete this chat?':current?'Delete all chats for this paper?':'Delete all main-page chats?'
+ const target=single?'“'+threadTitle(key)+'”':current?'Only conversations for “'+current.title+'” will be removed.':'Only main-page research conversations will be removed.'
+ const blocked=attachmentBusy||[...sending].some(k=>(single?k===key:belongsTo(k,root)))
  const content=blocked?'<p>Wait for the current request or download to finish, then try again.</p>':
    '<p>'+esc(target)+'</p><p>Messages, drafts and chat attachments will be removed permanently. Downloaded papers, notes and highlights will stay on this device.</p>'
  picker.innerHTML='<h2>'+title+'</h2>'+content+'<div class="actions">'+button(cancel,'Cancel')+
@@ -277,9 +276,10 @@ function confirmRemoval(mode,key=''){
 }
 function applyRemoval(value){
  const {mode,key,root}=JSON.parse(value)
- if(scope()!==root||!picker.open)return
+ if(scope()!==root||!picker.open||!['thread','scope'].includes(mode))return
+ if(mode==='thread'&&!key)return
  const active=sessions().active
- removeHistory(localStorage,mode==='device'?null:root,mode==='thread'?key:null,sessions())
+ removeHistory(localStorage,scope(),mode==='thread'?key:null,sessions())
  picker.close()
  picker.replaceChildren()
  if(mode==='thread'&&active!==key)historyPanel()
@@ -569,7 +569,6 @@ document.addEventListener('click',async e=>{
  case 'clear':confirmRemoval('thread',$('log').dataset.key);break
  case 'removeThread':confirmRemoval('thread',v);break
  case 'removeScope':confirmRemoval('scope');break
- case 'removeDevice':confirmRemoval('device');break
  case 'confirmRemoval':applyRemoval(v);break
  }
  }catch(err){toast(err.message)}

@@ -20,6 +20,15 @@ assert.deepEqual(session(),{active:third,keys:[third]})
 assert.throws(()=>removeHistory(storage,root,other,session()))
 removeHistory(storage,root,null,session())
 assert.ok(!storage[third]&&!storage[root+':sessions']&&storage[other]&&storage.discovery)
-removeHistory(storage,null,null)
+
+const snapshot=JSON.stringify(storage)
+for(const invalid of [null,undefined,'','chat','chat:','chat:123','device','discovery:thread:a']){
+ assert.throws(()=>removeHistory(storage,invalid,null))
+ assert.equal(JSON.stringify(storage),snapshot)
+}
+assert.throws(()=>removeHistory(storage,other,undefined))
+removeHistory(storage,'discovery',null)
+assert.ok(storage[other]&&!storage.discovery&&!storage['discovery:thread:a'])
+removeHistory(storage,other,null)
 assert.deepEqual(Object.keys(storage),keep)
-console.log('Scoped and device-wide deletion tests passed')
+console.log('Single-thread deletion and paper/main-page isolation passed')

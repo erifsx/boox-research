@@ -209,10 +209,14 @@ with sync_playwright() as pw:
         click('New chat')
         p.locator('#question').fill('Unsaved draft')
         click('History')
+        assert p.locator('[data-a=removeDevice]').count()==0
         click('Delete all main-page chats')
+        shot('DeleteMain')
         click('Delete all')
         assert p.evaluate("!Object.keys(localStorage).some(k=>k.startsWith('discovery'))")
         assert p.evaluate("Object.keys(localStorage).some(k=>k.startsWith('chat:'))")
+        p.locator('#question').fill('Keep my main chat draft')
+        p.evaluate("localStorage.setItem('chat:2209.15001v3:draft',JSON.stringify('Keep other paper'))")
         click('Close')
         click('Library')
         p.locator('article').filter(has_text='Attention Is All You Need').get_by_role('button',name='Continue reading').click()
@@ -225,11 +229,14 @@ with sync_playwright() as pw:
         click('History')
         click('Delete all chats for this paper')
         click('Cancel')
-        click('Delete all chats on this device')
-        shot('DeleteAll')
+        assert p.locator('[data-a=removeDevice]').count()==0
+        click('Delete all chats for this paper')
+        shot('DeletePaper')
         click('Delete all')
         assert p.locator('#log .question').count()==0
-        assert p.evaluate("!Object.keys(localStorage).some(k=>k.startsWith('chat:')||k.startsWith('discovery'))")
+        assert p.evaluate("!Object.keys(localStorage).some(k=>k.startsWith('chat:1706.03762'))")
+        assert p.evaluate("JSON.parse(localStorage.getItem('chat:2209.15001v3:draft'))")=='Keep other paper'
+        assert p.evaluate("JSON.parse(localStorage.getItem('discovery:draft'))")=='Keep my main chat draft'
         click('Close')
         click('View note')
         assert 'recurrence' in p.locator('#note').input_value()
