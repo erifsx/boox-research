@@ -7,7 +7,10 @@ import android.net.Uri;
 import java.io.*;
 import java.net.*;
 import java.util.concurrent.*;
-import org.json.*;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import org.json.JSONObject;
 
 public class Main extends Activity {
     private static final String BASE="https://appassets.androidplatform.net/";
@@ -54,21 +57,14 @@ public class Main extends Activity {
     }
     @Override public void onDestroy(){queue.shutdownNow();view.destroy();super.onDestroy();}
 
-    private void fetch(String address,OutputStream out,int limit,String token,String body) throws Exception {
+    private void fetch(String address,OutputStream out,int limit) throws Exception {
         URL url=new URL(address);
         if(!url.getProtocol().equals("https") || url.getUserInfo()!=null)throw new IOException("Use an HTTPS address");
         HttpURLConnection c=(HttpURLConnection)url.openConnection();
         try {
-            c.setRequestProperty("User-Agent","FolioInk/0.1 (personal arXiv reader)");
+            c.setRequestProperty("User-Agent","FolioInk/0.2 (personal arXiv reader)");
             c.setConnectTimeout(20000);
-            c.setReadTimeout(body==null?60000:180000);
-            if(body!=null){
-                c.setInstanceFollowRedirects(false);
-                c.setDoOutput(true);
-                c.setRequestProperty("Content-Type","application/json");
-                c.setRequestProperty("Authorization","Bearer "+token);
-                try(OutputStream stream=c.getOutputStream()){stream.write(body.getBytes("UTF-8"));}
-            }
+            c.setReadTimeout(60000);
             int status=c.getResponseCode();
             if(status!=200)throw new IOException("Server returned "+status);
             try(InputStream in=c.getInputStream()){
@@ -87,7 +83,7 @@ public class Main extends Activity {
         if(last!=0 && now-last<3100)Thread.sleep(3100-now+last);
         last=android.os.SystemClock.elapsedRealtime();
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-        fetch("https://export.arxiv.org/api/query?search_query="+URLEncoder.encode(query,"UTF-8")+"&sortBy=submittedDate&sortOrder=descending&max_results=40",bytes,4000000,null,null);
+        fetch("https://export.arxiv.org/api/query?search_query="+URLEncoder.encode(query,"UTF-8")+"&sortBy=submittedDate&sortOrder=descending&max_results=40",bytes,4000000);
         return bytes.toString("UTF-8");
     }
     private synchronized String download(String id)throws Exception{
@@ -96,7 +92,7 @@ public class Main extends Activity {
             File temp=File.createTempFile("paper",".tmp",getFilesDir());
             try {
                 try(OutputStream out=new FileOutputStream(temp)){
-                    fetch("https://arxiv.org/pdf/"+id,out,100000000,null,null);
+                    fetch("https://arxiv.org/pdf/"+id,out,100000000);
                 }
                 try(DataInputStream in=new DataInputStream(new FileInputStream(temp))){
                     if(in.readInt()!=0x25504446)throw new IOException("Invalid PDF");
@@ -108,17 +104,24 @@ public class Main extends Activity {
     }
     class Bridge {
         @JavascriptInterface public void request(int key,String op,String data){
+            if(op.equals("codex") || op.equals("chatgpt")){
+                runOnUiThread(()->{
+                    try{
+                        ClipboardManager clipboard=getSystemService(ClipboardManager.class);
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Folio Ink prompt",data));
+                        String url=op.equals("codex")?"https://chatgpt.com/codex":"https://chatgpt.com/";
+                        startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));
+                        reply(key,true,"copied");
+                    }catch(Exception ex){reply(key,false,"Could not open the browser. Copy the prompt manually.");}
+                });
+                return;
+            }
             queue.execute(()->{
                 try{
                     String result;
                     if(op.equals("search"))result=search(data);
                     else if(op.equals("pdf"))result=download(data);
-                    else if(op.equals("ai")){
-                        JSONObject args=new JSONObject(data);
-                        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-                        fetch(args.getString("url"),bytes,200000,args.getString("token"),args.getJSONObject("body").toString());
-                        result=bytes.toString("UTF-8");
-                    }else throw new IOException("Unknown action");
+                    else throw new IOException("Unknown action");
                     reply(key,true,result);
                 }catch(Exception ex){reply(key,false,ex.getMessage()==null?"Connection failed":ex.getMessage());}
             });
