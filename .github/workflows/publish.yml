@@ -1,0 +1,20 @@
+name: Publish Folio Ink 0.24
+on:
+  push:
+    branches: [distribution/v0.24]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify APK and publish test release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "fd714e72366b85149982d8c2881a05d6201c7a44d078ec3e3dd2d4948cb0b23d  FolioInk.apk" | sha256sum -c -
+          echo "726bd3a4b366110cbc42c849a776b2e00159b95096404b214c8c238ff18f249c  pdfn-cli.zip" | sha256sum -c -
+          gh release create v0.24 FolioInk.apk pdfn-cli.zip --target a7ddfacd5b889b177e4dc209a960d2f5a1233285 --title "Folio Ink 0.24 and PDFN CLI" --prerelease --notes-file release.md
