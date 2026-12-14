@@ -8,6 +8,7 @@ def reader():
     tap('Google Patents')
     shot('providers')
     tap('Save settings')
+    find('All topics')
     launch()
     tap('Search sources',20)
     find('Hacker News')

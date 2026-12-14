@@ -58,7 +58,7 @@ jobs:
           adb shell input keyevent 82
           adb shell dumpsys webviewupdate | head -15
           adb install app.apk
-          echo '75b6f97d719247113f8aa9b0ac775fdb18fc3601903e6643047890bee30abdca  candidate.apk' | sha256sum -c -
+          echo 'fd714e72366b85149982d8c2881a05d6201c7a44d078ec3e3dd2d4948cb0b23d  candidate.apk' | sha256sum -c -
           adb install -r candidate.apk
           adb shell dumpsys package io.erifsx.folioink.reader | grep versionName
           adb shell mkdir -p /sdcard/Download
