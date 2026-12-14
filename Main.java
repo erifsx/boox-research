@@ -58,7 +58,7 @@ public class Main extends Activity {
                         if(path.startsWith("papers/"))
                             return new WebResourceResponse("application/pdf",null,new FileInputStream(paper(path.substring(7))));
                         if(path.matches("[a-zA-Z0-9.-]+")){
-                            String mime=path.endsWith("html")?"text/html":path.endsWith("css")?"text/css":"text/javascript";
+                            String mime=path.endsWith("html")?"text/html":path.endsWith("css")?"text/css":path.endsWith(".ttf")?"font/ttf":"text/javascript";
                             return new WebResourceResponse(mime,"UTF-8",getAssets().open(path));
                         }
                     }
@@ -78,7 +78,7 @@ public class Main extends Activity {
         if(!url.getProtocol().equals("https") || url.getUserInfo()!=null)throw new IOException("Use an HTTPS address");
         HttpURLConnection c=(HttpURLConnection)url.openConnection();
         try {
-            c.setRequestProperty("User-Agent","FolioInk/0.16 (personal arXiv reader)");
+            c.setRequestProperty("User-Agent","FolioInk/0.18 (personal arXiv reader)");
             c.setConnectTimeout(20000);
             c.setReadTimeout(60000);
             int status=c.getResponseCode();

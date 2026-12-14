@@ -29,8 +29,10 @@ with sync_playwright() as pw:
     }}""")
     p.goto('https://appassets.androidplatform.net/index.html')
     def click(title):
-        if title in ['Note','View note','Author','Find notes','Alongside','Split page']:
+        if title in ['Export','Author','Find notes','Alongside','Split page']:
             click('Notebook')
+        if title in ['Expand','Show in margin','Reply','Edit text','Show inline']:
+            p.locator('.inkNote').filter(has=p.get_by_text(title,exact=True)).first.locator('.noteActions').click()
         p.get_by_role('button',name=title,exact=True).first.click()
     def shot(name):p.wait_for_timeout(300);p.screenshot(path=out/(name+'.png'))
     def draw(points):
@@ -41,12 +43,14 @@ with sync_playwright() as pw:
         p.mouse.up()
     click('Read paper')
     p.wait_for_selector('#paper[width]')
-    click('Inline note')
+    p.wait_for_selector('#viewport[aria-busy=false]')
+    click('Highlight')
+    box=p.locator('#marks').bounding_box()
+    p.mouse.click(380,box['y']+box['height']*.47)
+    click('Handwrite')
     p.locator('#author').fill('Alex Chen')
     p.locator('#autoText').check()
     click('Save preferences')
-    box=p.locator('#marks').bounding_box()
-    p.mouse.click(380,box['y']+box['height']*.47)
     p.wait_for_selector('.writingPad')
     p.wait_for_timeout(250)
     def write(text):
@@ -135,6 +139,7 @@ with sync_playwright() as pw:
     assert 'Alex Chen' in p.locator('.inkNote').first.inner_text()
     assert 'Sam Lee' in p.locator('.inkNote').last.inner_text()
     shot('Authors')
+    p.locator('.noteActions').first.click()
     p.locator('.inkNote').first.get_by_text('Show in margin',exact=True).click()
     assert 'Alex Chen' in p.locator('.noteColumn').inner_text()
     assert 'Sam Lee' in p.locator('.noteBody').inner_text()
@@ -143,10 +148,13 @@ with sync_playwright() as pw:
     select=p.locator('.marginSize select')
     measure=lambda:p.locator('.noteColumn .writingPad').evaluate('el=>el.viewBox.baseVal.height')
     medium=measure()
+    p.locator('.noteColumn .noteActions').click()
     select.select_option('original')
     assert measure()<medium
+    p.locator('.noteColumn .noteActions').click()
     select.select_option('small')
     assert measure()<medium
+    p.locator('.noteColumn .noteActions').click()
     select.select_option('large')
     assert measure()>medium
     p.locator('#viewport').evaluate('v=>v.scrollTop=35')
@@ -161,6 +169,7 @@ with sync_playwright() as pw:
     assert select.input_value()=='large'
     click('Show inline')
     assert p.locator('.noteBody .inkNote').count()==2
+    p.locator('.noteActions').last.click()
     p.locator('.inkNote').last.get_by_text('Expand',exact=True).click()
     click('Finish in margin')
     p.wait_for_selector('.noteColumn .noteText')
@@ -168,8 +177,9 @@ with sync_playwright() as pw:
     print('PDFN round trip and multiple authors passed')
     # Type at an arbitrary anchor, then round trip between Android and Node.
     import subprocess, json
-    click('Text note')
+    click('Highlight')
     p.locator('.fragment').first.click(position={'x':100,'y':80})
+    click('Text note')
     p.wait_for_selector('.writing #transcript')
     assert p.locator('.writing .writingPad').count()==0
     p.locator('#transcript').fill('Check sequence length in Table 1.')

@@ -137,7 +137,7 @@ async function mobi(bytes){
  try{return book.getSpine().map(c=>markup(book.loadChapter(c.id)?.html||'')).join('\n')}
  finally{book.destroy()}
 }
-export async function convert(bytes,filename,fontBytes){
+export async function convert(bytes,filename,fontBytes,style={},mapOnly=false){
  if(bytes.length>100e6)throw Error('Document exceeds 100 MB')
  const title=filename.split(/[\\/]/).pop(),ext=title.split('.').pop().toLowerCase()
  if(ext==='pdfn')return unpack(bytes)
@@ -153,35 +153,56 @@ export async function convert(bytes,filename,fontBytes){
  else throw Error('Choose PDF, PDFN, EPUB, MOBI, HTML, RTF, DOC or DOCX.')
  text=text.replace(/[\x00-\x09\x0b-\x1f]/g,'').trim()
  if(!text||text.length>8e6)throw Error('No readable text or document too long')
+ const {face,pt,leading,margin}=appearance(style)
  const lib=await import('./pdf-lib.min.js'),kit=await import('./fontkit.js')
  const doc=await (lib.default||globalThis.PDFLib).PDFDocument.create()
  doc.registerFontkit(kit.default||globalThis.fontkit)
- const font=await doc.embedFont(await fontBytes(),{subset:true})
+ const font=await doc.embedFont(await fontBytes(face),{subset:true})
  const widths=new Map()
  const measure=w=>{
    if(!widths.has(w)){
      if(widths.size>30000)widths.clear()
-     widths.set(w,font.widthOfTextAtSize(w,14))
+     widths.set(w,font.widthOfTextAtSize(w,pt))
    }
    return widths.get(w)
  }
- let page,y
+ let page,y,offset=0
+ const lines=[],available=598-2*margin
  function line(s){
-   if(!page||y<52){
-     page=doc.addPage([600,820]);y=758
-     page.drawText(String(doc.getPageCount()),{x:294,y:24,size:10,font})
+   if(!lines.length||y<52){
+     lines.push([]);y=772-pt
+     if(!mapOnly){
+       page=doc.addPage([600,820])
+       page.drawText(String(lines.length),{x:294,y:24,size:10,font})
+     }
    }
-   page.drawText(s,{x:48,y,size:14,font});y-=22
+   lines.at(-1).push({s,y,start:offset})
+   offset+=s.replace(/\s/g,'').length
+   if(page)page.drawText(s,{x:margin,y,size:pt,font})
+   y-=pt*leading
+ }
+ function words(page){
+   const result=[]
+   for(const {s,y,start} of lines[page-1]||[]){
+     let pos=start,x=margin
+     for(const text of s.split(' ')){
+       const right=x+measure(text)
+       result.push({text,page,start:pos,end:pos+text.length,left:x/600,right:Math.min(1,right/600),
+         top:(820-y-pt*.89)/820,bottom:(820-y+pt*.24)/820})
+       x=right+measure(' ');pos+=text.length
+     }
+   }
+   return result
  }
  for(const para of text.split(/\n+/)){
    if(!para.trim())continue
    let buf='',width=0
    for(const w of para.trim().split(/\s+/)){
      const size=w.length>120?Infinity:measure(w)
-     if(buf&&width+measure(' ')+size>502){line(buf);buf='';width=0}
-     if(size>502){
+     if(buf&&width+measure(' ')+size>available){line(buf);buf='';width=0}
+     if(size>available){
        for(const c of w){
-         if(width+measure(c)>502){line(buf);buf='';width=0}
+         if(width+measure(c)>available){line(buf);buf='';width=0}
          buf+=c;width+=measure(c)
        }
      }else{width+=size+(buf?measure(' '):0);buf+=(buf?' ':'')+w}
@@ -190,5 +211,13 @@ export async function convert(bytes,filename,fontBytes){
    y-=8
  }
  data.source={name:title,format:ext}
- return {original:await doc.save(),data,source:bytes}
+ return {original:mapOnly?null:await doc.save(),data,source:bytes,lines,words}
+}
+export function appearance(style={}){
+ return {
+   face:['note','serif','mono'].includes(style?.face)?style.face:'note',
+   pt:Number.isInteger(style?.pt)&&style.pt>=11&&style.pt<=26?style.pt:14,
+   leading:[1.35,22/14,1.85].includes(style?.leading)?style.leading:22/14,
+   margin:[30,48,72].includes(style?.margin)?style.margin:48
+ }
 }

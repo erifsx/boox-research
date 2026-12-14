@@ -1,3 +1,4 @@
+import {palette} from './passages.mjs'
 // PDFN 1. A regular PDF plus two required attachments and an optional native source. Coordinates use the displayed crop box.
 const module=await import('./pdf-lib.min.js')
 const lib=module.default||globalThis.PDFLib
@@ -11,11 +12,23 @@ export function validate(data,count){
  assert(data?.format==='PDFN'&&data.version===1&&Array.isArray(data.notes)&&data.notes.length<=10000)
  const page=n=>Number.isInteger(n)&&n>0&&n<=count
  const unit=v=>Number.isFinite(v)&&v>=0&&v<=1
+ const highlights=new Map()
+ assert(Array.isArray(data.highlights??[])&&Array.isArray(data.bookmarks??[])&&(data.bookmarks??[]).every(page))
+ const offset=v=>Number.isInteger(v)&&v>=0&&v<=8000000
+ if(data.bookmarkOffsets!==undefined)assert(Array.isArray(data.bookmarkOffsets)&&data.bookmarkOffsets.every(offset))
+ for(const h of data.highlights||[]){
+   assert(typeof h.id==='string'&&h.id&&!highlights.has(h.id)&&typeof h.color==='string'&&Object.hasOwn(palette,h.color))
+   assert(Array.isArray(h.boxes)&&h.boxes.length&&h.boxes.every(([p,x,y,r,b])=>page(p)&&[x,y,r,b].every(unit)&&x<=r&&y<=b))
+   assert(h.quote===undefined||typeof h.quote==='string')
+   if(h.offsets!==undefined)assert(Array.isArray(h.offsets)&&h.offsets.length===2&&h.offsets.every(offset))
+   highlights.set(h.id,h)
+ }
  const ids=new Set()
  for(const n of data.notes){
    assert(page(n.page)&&unit(n.at)&&typeof n.author==='string'&&typeof n.text==='string'&&typeof n.id==='string'&&!ids.has(n.id))
    assert(n.placement===undefined||['inline','side'].includes(n.placement))
    assert(n.marginInk===undefined||(typeof n.marginInk==='string'&&Object.hasOwn(marginSizes,n.marginInk)))
+   if(n.highlightId!==undefined)assert(highlights.get(n.highlightId)?.boxes.at(-1)[0]===n.page)
    ids.add(n.id)
    assert(Array.isArray(n.strokes)&&n.strokes.every(s=>Array.isArray(s)&&s.every(([x,y])=>Number.isFinite(x)&&x>=0&&x<=1000&&Number.isFinite(y)&&y>=0&&y<100000)))
  }
@@ -147,7 +160,7 @@ function stroke(page,pts,x,y,sx,sy,width,highlight=false){
  const path=pts.map(([a,b],i)=>(i?'L':'M')+(a*sx).toFixed(2)+' '+(b*sy).toFixed(2)).join(' ')
  page.drawSvgPath(path+(pts.length===1?' l 0.2 0':''),{x,y,borderColor:highlight?rgb(.98,.68,.06):blue,borderWidth:width,borderOpacity:highlight?.44:1,borderLineCap:1})
 }
-async function draw(out,src,idx,notes,marks,font,placement){
+async function draw(out,src,idx,notes,marks,highlights,font,placement){
  const original=src.getPage(idx),box=original.getCropBox()
  const {width:w,height:h}=box
  const rotation=(original.getRotation().angle%360+360)%360
@@ -184,6 +197,11 @@ async function draw(out,src,idx,notes,marks,font,placement){
      page.drawPage(embedded)
      page.pushOperators(popGraphicsState())
    }
+   for(const h of highlights){
+     const color=rgb(...palette[h.color].slice(1).match(/../g).map(v=>parseInt(v,16)/255))
+     for(const [p,x,y,r,b] of h.boxes)if(p===idx+1)
+       page.drawRectangle({x:x*W,y:top-b*H,width:(r-x)*W,height:(b-y)*H,color,opacity:.42})
+   }
    for(const [type,...pts] of marks)stroke(page,pts,0,top,W,H,W*(type==='Pen'?.0025:.018),type==='Highlight')
    page.pushOperators(popGraphicsState())
  }
@@ -216,15 +234,16 @@ export async function create(original,data,{layout='hidden',editable=true,fontBy
  const plain=[]
  const entries=src.getPageIndices().map(i=>{
    const notes=data.notes.filter(n=>n.page===i+1).sort((a,b)=>a.at-b.at)
+   const highlights=(data.highlights||[]).filter(h=>h.boxes.some(box=>box[0]===i+1))
    const marks=data.marks[i+1]||[]
-   if(layout==='hidden'||(!notes.length&&!marks.length))plain.push(i)
-   return {notes,marks}
+   if(layout==='hidden'||(!notes.length&&!marks.length&&!highlights.length))plain.push(i)
+   return {notes,marks,highlights}
  })
  const pages=await out.copyPages(src,plain)
  let next=0
- for(const [idx,{notes,marks}] of entries.entries()){
+ for(const [idx,{notes,marks,highlights}] of entries.entries()){
    if(idx===plain[next])out.addPage(pages[next++])
-   else await draw(out,src,idx,notes,marks,font,n=>(layout==='saved'?(n.placement||data.layout):layout)==='side')
+   else await draw(out,src,idx,notes,marks,highlights,font,n=>(layout==='saved'?(n.placement||data.layout):layout)==='side')
  }
  if(editable&&data.source&&!source)throw Error('Native source missing')
  if(editable)embed(out,original,{...data,preview:layout},source)

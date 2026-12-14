@@ -22,3 +22,16 @@ Left to right, the previous reader, the revised reader and Read only mode.
 Chromium renders at 930 × 1240 CSS pixels with 2× capture. Checked toolbar overflow at 390, 420, 540, 768, 800, 930 and 1240 pixels wide. Narrow layouts use a second row. The full-width paper remains the best choice for dense two-column articles. Zoom is available with margin notes. The narrower margin can make long notes taller.
 
 The UI tests exercise zoom, reading mode, page navigation, library search, annotation, note placement, chat history and PDFN interchange. Android transport, transcription and chat responses are simulated. Check pen latency, ghosting, daylight contrast and on-screen keyboard behavior on a physical Note Air 5C. Screenshots do not measure those properties.
+
+## Reader review 0.18
+
+The supplied tablet photos show three useful patterns. A highlight owns the note actions, a ribbon indicates the saved page, and typography opens at the bottom while the reading material stays visible.
+
+The first review used the rendered passage, inline note, reflow, bookmark and type screens. It found a hint obscuring the footer, an oversized permanent toolbar, a preview that included the page number, and an easy way to duplicate highlights by tapping twice.
+
+- The [passage palette](docs/reader/Passage.png) follows the selected line. The five colors have text alternatives and a check mark. Creating a highlight returns the reader to Pan so the next touch can scroll or reopen the same selection.
+- The [reading page](docs/reader/Notes.png) gives chat and navigation equal emphasis. Export lives in Notebook. A tap edits the note, and the overflow button reveals placement and handwriting controls. The colored rule ties each note to its selection.
+- The [type sheet](docs/reader/Type.png) previews the document’s own words. Only Apply repaginates the full text, limiting redraws on color e-paper. [Larger text](docs/reader/Reflow.png) also increases the inline note size.
+- The [ribbon and bookmarks](docs/reader/Bookmarks.png) keep the current page one tap away. Read only hides the top controls.
+
+Physical contrast, refresh artifacts and pen latency still need review on the Note Air 5C.

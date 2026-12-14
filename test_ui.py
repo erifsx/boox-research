@@ -50,9 +50,13 @@ with sync_playwright() as pw:
     draw([(.245,.527),(.755,.527)])
     click('Pen')
     draw([(.78,.526),(.79,.534),(.81,.515)])
-    click('Note')
-    p.locator('#note').fill('Compare self-attention with recurrence.')
-    click('Save note')
+    click('Pan')
+    p.mouse.click(box['x']+box['width']*.35,box['y']+box['height']*.527)
+    click('Text note')
+    p.locator('#author').fill('Sam Lee')
+    click('Save preferences')
+    p.locator('#transcript').fill('Compare self-attention with recurrence.')
+    click('Done')
     shot('Annotated')
     mock="""() => {
       const orig=Ink.request
@@ -178,9 +182,7 @@ with sync_playwright() as pw:
     p.wait_for_timeout(650)
     assert p.locator('[data-a=jump]').inner_text().startswith('1 /')
     assert p.locator('#marks').evaluate("c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x)")
-    click('View note')
-    assert 'recurrence' in p.locator('#note').input_value()
-    click('Close')
+    assert 'recurrence' in p.locator('.noteText').inner_text()
     click('Back')
     click('Briefing')
     p.get_by_role('button',name='Read paper',exact=True).nth(1).click()
@@ -258,9 +260,7 @@ with sync_playwright() as pw:
         assert p.evaluate("JSON.parse(localStorage.getItem('chat:2209.15001v3:draft'))")=='Keep other paper'
         assert p.evaluate("JSON.parse(localStorage.getItem('discovery:draft'))")=='Keep my main chat draft'
         click('Close')
-        click('View note')
-        assert 'recurrence' in p.locator('#note').input_value()
-        click('Close')
+        assert 'recurrence' in p.locator('.noteText').inner_text()
         click('Back')
         assert p.locator('article').count()>=2
         click('Briefing')

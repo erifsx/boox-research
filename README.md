@@ -1,10 +1,28 @@
-# Folio Ink 0.17
+# Folio Ink 0.18
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
 
 [Design audit and before-and-after comparison](DESIGN.md)
 
-## Screenshots
+**Moving from 0.17** — This build installs alongside Folio Ink as **Folio Reader** (`io.erifsx.folioink.reader`). The previous signing key was lost in a workspace reset. Keep your old app installed. Use Export → Export PDFN there and Library → Import file here for each notebook. Check the imported notes before removing any old files. Chat histories and settings stay in the old app. Sign in again in the new one.
+
+## Reader
+
+| [Select a passage](docs/reader/Passage.png) | [Add a note](docs/reader/Notes.png) | [Change type](docs/reader/Type.png) |
+|---|---|---|
+| ![Highlight palette](docs/reader/Passage.png) | ![Linked note](docs/reader/Notes.png) | ![Typography sheet](docs/reader/Type.png) |
+
+Chromium tablet renders with a sample article. [Larger text](docs/reader/Reflow.png) · [Bookmarks](docs/reader/Bookmarks.png) · [Design review](DESIGN.md#reader-review-018)
+
+[Download the example notebook](docs/reader/FieldNotes.pdfn) and import it from Library to try the linked note, bookmark and reading preferences.
+
+- Choose **Highlight** and drag across a passage. In Pan mode, long press a word or tap an existing highlight. Pick Mint, Gold, Sky, Rose or Lilac. Choose **Text note** or **Handwrite**. A check mark identifies the chosen color. Selection uses estimated word positions on text PDFs. On scans, drag a horizontal highlight over the relevant area.
+- **Notebook → Highlights** opens the passage list. Delete attached notes before removing their highlight. Older notes without recorded selections keep their position with a short gold marker. Legacy freehand highlighting remains page ink.
+- Tap the ribbon at the top right to add or remove a bookmark. Jump with **Notebook → Bookmarks**. Bookmarks travel in editable PDFN.
+- For EPUB, MOBI, HTML, RTF, DOC and DOCX, open **Aa**. Preview Serif, Sans or Mono, choose 11–26 pt, line spacing and margins, then tap **Apply**. Settings are per document. PDF and PDF-based notebooks keep their original layout and zoom. The bundled Noto Serif and Noto Sans Mono faces use the [SIL Open Font License](assets/NOTO-LICENSE.txt).
+- Repagination can change page numbers, including the meaning of page citations in previous chats. The reader maps highlights and bookmarks to text positions and moves the linked notes. Freehand page drawings and approximate positions in older notebooks can shift. Export a backup before changing a heavily annotated document.
+
+## Earlier screenshots
 
 Android 16 tablet screenshots from 0.16
 
@@ -20,14 +38,14 @@ Earlier portrait renders of the bundled interface in Chromium at 1860 × 2480. T
 
 ## Try it
 
-1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.17/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `328c66c177b8685793fd829660178d2792759daaeda8084547ad8b24e02498cb`.
+1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.18/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `137e4c291eca95794b6af9778ade855ac0f5754f89bb015ee900357954dc5bad`.
 2. The sample edition starts with three older papers. Tap Refresh to fetch up to 40 newest submissions across the selected topics. Tap + Topics to replace the AI, language and machine learning categories with your categories or search phrases. Topics are combined with OR. Filters apply within this batch. arXiv updates on its own publication schedule.
-3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. At **Fit width** in **Pan** or **Read only**, tap the right edge or swipe left to advance. Tap the left edge or swipe right to go back. Use one finger on the paper. The outer 10% on each side accepts taps (48–96 CSS pixels). Vertical swipes scroll. When zoomed in, drag to pan in either direction. Page gestures are disabled while editing or using annotation tools. Use the footer menu to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes the last stroke on that page. **Notebook → Note** stores one editable page note. Tap **Read only** to hide the tools and prevent accidental edits. Tap **Show tools** to resume writing.
+3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. At **Fit width** in **Pan** or **Read only**, tap the right edge or swipe left to advance. Tap the left edge or swipe right to go back. Use one finger on the paper. The outer 10% on each side accepts taps (48–96 CSS pixels). Vertical swipes scroll. When zoomed in, drag to pan in either direction. Page gestures are disabled while editing or using annotation tools. Use the footer menu to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes recent ink or a highlight without attached notes. Tap **Read only** to hide the tools and prevent accidental edits. Tap **Show tools** to resume writing.
 4. New downloads get a PDFN notebook automatically. Existing downloads convert on opening. Keep exported backups because uninstalling or clearing app storage removes the library and edits. Large papers can exceed device memory. The download cap is 100 MB. The reader uses WebView ink without native Boox pen acceleration.
 
 ## Books, articles and Word documents
 
-Use **Library → Import file** for PDF, PDFN, EPUB, MOBI, HTML/HTM, RTF, DOC or DOCX. The app and [desktop CLI](PDFN.md#desktop-cli) convert non-PDF inputs locally into paginated text for reading, chat, handwritten notes and typed notes. PDFN also keeps the exact native file. **Export → Original** recovers it. Choose rendered PDF to share visible annotations or PDFN to keep editing.
+Use **Library → Import file** for PDF, PDFN, EPUB, MOBI, HTML/HTM, RTF, DOC or DOCX. The app and [desktop CLI](PDFN.md#desktop-cli) convert non-PDF inputs locally into paginated text for reading, chat, handwritten notes and typed notes. PDFN also keeps the exact native file. **Notebook → Export → Original** recovers it. Choose rendered PDF to share visible annotations or PDFN to keep editing.
 
 Use unencrypted, DRM-free files. Conversion targets EPUB spine text, MOBI books, static HTML, standard RTF text, Word 97–2003 documents and the DOCX main body. Images, formulas, tables, typography and page breaks may change or disappear. The bundled font covers Latin, Greek and Cyrillic. Limits include 100 MB input, 48 MB expanded markup and eight million characters. Large files may exhaust tablet memory earlier.
 
@@ -68,7 +86,7 @@ Use your provider’s exact endpoint and signing region. A blank region defaults
 
 ## PDFN notebooks
 
-Choose **Text note**, tap a point on the page and type. Use **Done** or **Finish in margin**, then **Edit text** to revise. These notes are searchable and need no pen, transcription or network access. [See typed notes](docs/TextNotes.png).
+Tap a highlight, choose **Text note** and type. Use **Done** or **Finish in margin**, then **Edit text** to revise. These notes are searchable and need no pen, transcription or network access. [See typed notes](docs/TextNotes.png).
 
 On desktop, the [PDFN CLI](PDFN.md#desktop-cli) can capture [handwriting](docs/DesktopInk.png) and add or edit typed notes. For example, to add a margin note halfway down page 2 of an exported notebook, run the following from the extracted CLI folder.
 
@@ -76,17 +94,17 @@ On desktop, the [PDFN CLI](PDFN.md#desktop-cli) can capture [handwriting](docs/D
 node cli/pdfn.mjs add book.pdfn updated.pdfn 2 0.5 side "Sam Lee" "Check the baseline."
 ```
 
-Tap **Inline note**. Set your display name on first use, then tap the gap between the lines where you want room. The lower page moves down. Write in the lined space. As you approach the bottom the pad grows, or tap **More room**. Scroll from the edge of the pad. Tap **Done** to collapse unused space. Tap a note to expand it and keep writing. Choose **Finish in margin** while writing, or **Show in margin** on a saved note. **Show inline** returns it to its original position. While you write, notes temporarily appear inline to give you the full page width. **Done** restores the saved arrangement. The **Notebook** menu’s **Alongside** and **Split page** controls change the default for notes without an individual placement.
+Tap a highlight and choose **Handwrite**. Set your display name on first use. The lower page moves down. Write in the lined space. As you approach the bottom the pad grows, or tap **More room**. Scroll from the edge of the pad. Tap **Done** to collapse unused space. Tap a note to expand it and keep writing. Choose **Finish in margin** while writing, or **••• → Show in margin** on a saved note. **Show inline** returns it to its original position. While you write, notes temporarily appear inline to give you the full page width. **Done** restores the saved arrangement. The **Notebook** menu’s **Alongside** and **Split page** controls change the default for notes without an individual placement.
 
-In the margin, choose **Small**, **Medium** (default) or **Large** under **Handwriting**. The reader wraps words using gaps between strokes. Close words may stay together and wide gaps can split a word. Use **Original layout** for sketches, equations or unusual spacing. Expand the note to edit its untouched ink. [See the large setting](docs/Reflow.png).
+In the margin, open **•••** and choose **Small**, **Medium** (default) or **Large** under **Handwriting**. The reader wraps words using gaps between strokes. Close words may stay together and wide gaps can split a word. Use **Original layout** for sketches, equations or unusual spacing. Expand the note to edit its untouched ink. [See the large setting](docs/Reflow.png).
 
 Exports default to **As placed in notebook**. You can also force all notes to appear inline or alongside for a particular export. [See a mixed layout](docs/Mixed.png).
 
 Use **Notebook → Author** to change the display name or turn on automatic transcription when you tap Done. This sends the handwriting image to your selected AI provider. Without that setting, choose **Transcribe ink** for one note or type the transcript locally. Review recognition errors before relying on search. Manually edited text is retained until you explicitly transcribe again. **Notebook → Find notes** searches author names and text in the current document. Ink remains editable independently.
 
-Use **Export** to choose the exact original, editable PDFN or a rendered PDF. **Force visible notes in PDFN** is on by default. Turn it off to leave ordinary viewer pages unmarked while keeping notes embedded. **Library → Import file** opens an independent editable copy. Notes by another author have a **Reply** action which inserts a separate note at the same point. Author names are self-reported. Sync imports separate copies. It does not merge annotations.
+Use **Notebook → Export** to choose the exact original, editable PDFN or a rendered PDF. **Force visible notes in PDFN** is on by default. Turn it off to leave ordinary viewer pages unmarked while keeping notes embedded. **Library → Import file** opens an independent editable copy. Notes by another author have a **Reply** action which inserts a separate note at the same point. Author names are self-reported. Sync imports separate copies. It does not merge annotations.
 
-[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.17/pdfn-cli.zip) · [Format and command reference](PDFN.md)
+[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.18/pdfn-cli.zip) · [Format and command reference](PDFN.md)
 
 | Growing writing area | Inline | Alongside | Two authors |
 |---|---|---|---|
@@ -98,7 +116,7 @@ Folio Ink, the PDFN implementation and CLI are open source under [Apache 2.0](LI
 
 ## AI on the Boox
 
-Install v0.17 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
+The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
 
 1. Open the sliders in the top right or choose **Summarize with AI** or **Paper chat** on a paper.
 2. Tap **Continue with ChatGPT**, complete authorization in your system browser and allow ChatGPT plan usage. Return to Folio Ink after the browser callback. If Android stopped the app, start sign-in again. Use the saved account button for later sign-ins.
@@ -171,6 +189,10 @@ The build fetches pinned Maven dependencies using tools/network.sh and verifies 
 Set KEYSTORE and KEY_PASS to reuse your own signing key for future builds. The default generates a temporary test key. A build signed with a different key cannot update the published APK in place. Signing secrets are excluded from source. Bundled PDF.js 4.10.38 is distributed under the Apache 2.0 license in assets/PDFJS-LICENSE.txt.
 
 ## Checks
+
+[Android tablet checks](https://github.com/erifsx/boox-research/actions/runs/49335180991) cover import, typography, notes, highlights and bookmark persistence.
+
+Run `node test_passages.mjs` for exact word ranges through three font changes, color, bookmarks and PDFN validation. Passing the six-file fixture folder as an argument also exercises typography for each import type. Run `python3 test_reader.py /path/to/1706.03762.pdf /tmp/reader` for browser interaction and screenshots.
 
 The [0.17 tablet run](https://github.com/erifsx/boox-research/actions/runs/49330185200) exercises S3 settings. After building, use the same Java and JSON setup as test_services.sh and install `moto[server]==5.1.16` in a Python environment. Run `python test_s3.py` for loopback HTTPS tests with independent Botocore signature verification, folder listing and file download in both addressing modes. Provider examples above are configuration guidance. Live accounts were not used.
 

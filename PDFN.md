@@ -32,11 +32,22 @@ node cli/pdfn.mjs render annotated.pdfn annotated.pdf
 
 Open the printed one-use loopback URL in a browser on the same computer. Draw with pen, touch or mouse and optionally enter searchable text. The [writing pad](docs/DesktopInk.png) receives no document content and closes its server after submission or 30 minutes. For automation, replace `--draw` with a JSON filename or `-` for standard input. Supply an array of strokes or an object such as `{"text":"Check","strokes":[[[20,22],[25,40],[60,15]]]}`. Coordinates use the 1,000-unit writing width described below.
 
+To attach to an existing passage, run `notes` and copy a highlight ID. In either `add` or `ink`, replace the fraction with `@HIGHLIGHT_ID` and use the last page of that selection. For example, `node cli/pdfn.mjs add book.pdfn reply.pdfn 1 @HIGHLIGHT_ID side Sam "Check the baseline"`. The positional syntax below creates a short gold location highlight or reuses a highlight with the same split point.
+
 For a keyboard-only workflow, use `add` with the input and output paths, page number starting at 1, vertical position from 0 (top) to 1 (bottom), placement (`inline` or `side`), author and text. Use `edit` with the paths, note ID and replacement text. Both commands accept `-` as the text argument to read UTF-8 standard input, including paragraphs. Edits retain attribution and placement. The CLI refuses to replace handwritten notes. Open the resulting file with **Library → Import file** and choose the same display name to continue editing. Each import creates a separate copy.
 
 Text-only notes use `"kind":"text"`, a `text` string and an empty `strokes` array. Readers can display them without handwriting recognition. The optional kind field leaves PDFN 1 compatible with earlier readers. The CLI renders a visible preview and keeps the original PDF and editable data.
 
 Use distinct destination paths. The CLI refuses to overwrite existing files. `render` produces a presentation PDF. `force` additionally retains the original and the editable payload in PDFN. `notes` writes the manifest as JSON. Search matches typed text, transcript or author, case-insensitively. Import initializes an unannotated document. The renderer and CLI share assets/pdfn.mjs with the Android reader.
+
+## Reading metadata in 0.18
+
+The optional fields below extend PDFN 1. Use version 0.18 or newer to edit these documents.
+
+- `highlights` contains objects with a unique string `id`, `color` (Mint, Gold, Sky, Rose or Lilac) and nonempty `boxes`. Each box is `[page,left,top,right,bottom]` in normalized displayed page coordinates. A selection can span multiple lines or pages after reflow. Optional `quote` records the selected words. A location marker can have `location: true`.
+- New notes reference a highlight by `highlightId`. A note follows the last box. Multiple authors can share one highlight. Legacy unlinked notes are accepted on input. The app creates positional highlights for these on opening. Highlight color is included in the rendered presentation.
+- `bookmarks` is an array of one-based page numbers in the editable file. `style` stores `face` (note, serif or mono), `pt`, `leading` and `margin` for reflowable sources. Page bookmarks and optional highlight ranges use `bookmarkOffsets` and `offsets` during repagination. These count UTF-16 units excluding whitespace at the first character of each anchored word.
+- Typeface changes regenerate original.pdf from source.bin and move annotations before both IndexedDB records are committed together. The original native file is unchanged. Bookmark ribbons and controls are reader UI and are omitted from printed pages.
 
 ## Container
 

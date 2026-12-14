@@ -1,3 +1,6 @@
+import {reflow} from './notebook.js'
+import {appearance} from './documents.mjs'
+import {palette,pdfWords,anchor,attach as attachHighlight,selection} from './passages.mjs'
 import {ensureNotebook,saveNotes,writeExport,importNotebook,original,recognize} from './notebook.js'
 import {inkBottom,marginInk,marginSizes} from './pdfn.mjs'
 import {belongsTo,historyKeys,removeHistory} from './history.js'
@@ -594,11 +597,14 @@ function captureLegacy(data,id,count){
    const old=get(key,[])
    if(old.length&&!data.marks[i]){data.marks[i]=old;changed=true}
    const text=get(key+'note','')
-   if(text&&!data.notes.some(n=>n.id==='legacy-'+i)){
+   if(text&&!data.source&&!data.notes.some(n=>n.id==='legacy-'+i)){
      data.notes.push({id:'legacy-'+i,author:author()||'Reader',page:i,at:1,text,strokes:[]})
      changed=true
    }
  }
+ data.highlights??=[]
+ data.bookmarks??=[]
+ for(const n of data.notes)if(!n.highlightId){attachHighlight(data,n);changed=true}
  if(changed)saveNotes(id,data)
 }
 function identity(insert=''){
@@ -607,23 +613,127 @@ function identity(insert=''){
  '<p>Transcription sends an image of the ink in this note to your selected AI provider. Your PDF stays on the device. You can edit the text yourself at any time.</p>'+
  button('setAuthor','Save preferences','','solid',insert))
 }
-function startInline(typed=false){
- if(!author()){identity(typed?'type':'insert');return}
- mode=typed?'Type':'Insert';tools()
- toast('Tap the page where you want to write.')
+let selected=null,reflowing=false
+function passagePosition(h){
+ const boxes=h.boxes.filter(box=>box[0]===page)
+ const [,l,t,r,b]=boxes.at(-1)
+ const layers=$('segments')?[...document.querySelectorAll('.fragment')]:[$('marks')]
+ const center=(t+b)/2*$('paper').height
+ const layer=layers.find(el=>(+el.dataset.to||el.height)>=center)||layers.at(-1)
+ const rect=layer.getBoundingClientRect()
+ return [rect.left+(l+r)/2*rect.width,rect.top+(center-(+layer.dataset.from||0))/layer.height*rect.height]
 }
-function place(at,typed=false){
- const n={id:crypto.randomUUID(),page,at:Math.min(1,Math.max(0,at)),author:author(),created:new Date().toISOString(),strokes:[],text:''}
+function showPassage(h){
+ const [x,y]=passagePosition(h)
+ hidePassage()
+ selected=h
+ const menu=document.createElement('div')
+ menu.id='passage'
+ menu.setAttribute('role','toolbar')
+ menu.setAttribute('aria-label','Highlight actions')
+ const linked=notebook.notes.filter(n=>n.highlightId===h.id)
+ menu.innerHTML='<div class="swatches">'+Object.entries(palette).map(([name,hex])=>
+    '<button class="flat" data-a="color" aria-label="'+name+'" data-v="'+name+'" aria-pressed="'+(name===h.color)+'" style="--swatch:'+hex+'"></button>').join('')+'</div>'+
+    button('type','Text note','type','flat')+button('insert','Handwrite','pen','flat')+
+    (linked.length?button('jumpNote','View note','note','flat',linked[0].id):button('removeHighlight','Remove','','flat danger'))+
+    '<button class="flat" data-a="hidePassage" aria-label="Close highlight actions">'+icon('close')+'</button>'
+ app.append(menu)
+ menu.style.left=Math.max(6,Math.min(innerWidth-menu.offsetWidth-6,x-menu.offsetWidth/2))+'px'
+ const viewport=$('viewport').getBoundingClientRect()
+ const top=y+27+menu.offsetHeight>viewport.bottom?y-menu.offsetHeight-30:y+27
+ menu.style.top=Math.max(viewport.top,Math.min(innerHeight-menu.offsetHeight,top))+'px'
+}
+function hidePassage(){$('passage')?.remove()}
+function repaint(){$('marks')?.redraw?.();paintSlices()}
+function removeHighlight(h){
+ if(!h)return
+ if(notebook.notes.some(n=>n.highlightId===h.id)){toast('Delete the attached notes first.');return}
+ notebook.highlights=notebook.highlights.filter(item=>item!==h)
+ selected=null;hidePassage();persist();repaint()
+}
+function startInline(typed=false){
+ if(!selected||!notebook.highlights.includes(selected)){toast('Highlight a passage first.');return}
+ hidePassage()
+ if(!author()){identity(typed?'type':'insert');return}
+ place(selected,typed)
+}
+async function place(h,typed=false){
+ const target=anchor(h)
+ if(page!==target.page){page=target.page;await render()}
+ const n={id:crypto.randomUUID(),...target,author:author(),created:new Date().toISOString(),strokes:[],text:''}
  if(typed)n.kind='text'
  notebook.notes.push(n)
- mode='Pan';tools();editNote(n)
+ mode='Pan';persist();editNote(n)
 }
 function editNote(n){
- if(!author()){identity();return}
- if(n.author!==author()){place(n.at,n.kind==='text');return}
+ if(!author()){selected=attachHighlight(notebook,n);identity('edit:'+n.id);return}
+ if(n.author!==author()){place(attachHighlight(notebook,n),n.kind==='text');return}
  editor=n.id
  composeSheet(n.id)
 }
+function ribbon(){
+ const saved=notebook.bookmarks.includes(page),b=$('ribbon')
+ b.innerHTML=icon('save',saved?'currentColor':'none')
+ b.setAttribute('aria-label',saved?'Remove bookmark':'Bookmark page')
+ b.setAttribute('aria-pressed',String(saved))
+}
+function bookmarks(){
+ const items=notebook.bookmarks.slice().sort((a,b)=>a-b)
+ dialog('Bookmarks',items.map(p=>button('bookPage','Page '+p,'save','thread',p)).join('')||'<p>Tap the ribbon at the top right of a page to save your place.</p>')
+}
+function typography(){
+ const style=appearance(notebook.style)
+ const choices=(key,items)=>'<div class="choices">'+items.map(([v,label])=>
+   '<button class="flat" data-style="'+key+'" data-value="'+v+'" aria-pressed="'+(style[key]===v)+'">'+label+'</button>').join('')+'</div>'
+ const faces=[['serif','Serif'],['note','Sans'],['mono','Mono']]
+ dialog('Reading preferences','<section id="typeSheet"><div id="sampleLine"></div>'+
+  choices('face',faces.map(([v,label])=>[v,'<span style="font-family:'+(v==='serif'?'folioSerif':v)+'">Aa</span>'+label]))+
+  '<label for="size">Font size <output id="pt"></output></label><div class="sizeLine"><small>A</small><input id="size" type="range" min="11" max="26" value="'+style.pt+'"><big>A</big></div>'+
+  '<div class="styleRow">Line spacing'+choices('leading',[[1.35,'Tight'],[22/14,'Standard'],[1.85,'Open']])+'</div>'+
+  '<div class="styleRow">Margins'+choices('margin',[[30,'Narrow'],[48,'Standard'],[72,'Wide']])+'</div>'+
+  '<div class="row between">'+button('resetType','Reset','','flat')+button('applyType','Apply','','solid')+'</div></section>')
+ const preview=()=>{
+   $('pt').textContent=style.pt+' pt'
+   const sample=$('sampleLine')
+   sample.style.font=style.pt*1.25+'px/'+style.leading+' '+(style.face==='serif'?'folioSerif':style.face)
+   sample.style.paddingInline=(style.margin/6)+'%'
+   sample.style.height=(2*style.pt*1.25*style.leading)+'px'
+   sample.textContent=$('marks').words?.filter(w=>w.top<.95).slice(0,45).map(w=>w.text).join(' ')||'Each page holds a new question. Leave a little space for discovery.'
+ }
+ $('size').oninput=e=>{style.pt=+e.target.value;preview()}
+ for(const b of panel.querySelectorAll('[data-style]'))b.onclick=()=>{
+   const key=b.dataset.style
+   style[key]=key==='face'?b.dataset.value:+b.dataset.value
+   for(const s of b.parentElement.children)s.setAttribute('aria-pressed',String(b===s))
+   preview()
+ }
+ panel.querySelector('[data-a=resetType]').onclick=()=>{
+   for(const [k,v] of Object.entries(appearance()))panel.querySelector('[data-style="'+k+'"][data-value="'+v+'"]')?.click()
+   style.pt=14;$('size').value=14;preview()
+ }
+ panel.querySelector('[data-a=applyType]').onclick=async()=>{
+   if(reflowing)return
+   if(JSON.stringify(style)===JSON.stringify(appearance(notebook.style))){panel.close();return}
+   reflowing=true
+   dialog('Updating pages','<p>Keeping your highlights and notes with the text…</p>')
+   panel.querySelector('button').disabled=true
+   try{
+     const result=await reflow(current.id,notebook,style,page)
+     const next=await pdfjs.getDocument({data:result.bytes,isEvalSupported:false}).promise
+     const old=doc
+     doc=next;notebook=result.data;page=result.page
+     put('pages'+current.id,doc.numPages)
+     old.destroy()
+     await render()
+     panel.close()
+   }catch(e){dialog('Could not update pages','<p>'+esc(e.message)+'</p>')}
+   finally{reflowing=false}
+ }
+ preview()
+}
+panel.addEventListener('cancel',e=>{if(reflowing)e.preventDefault()})
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#passage'))hidePassage()},true)
+
 function strokePath(stroke){
  if(!stroke.length)return ''
  return 'M'+stroke.map(p=>p.join(' ')).join(' L')+(stroke.length===1?' l0.1 0':'')
@@ -635,6 +745,8 @@ function noteBlock(n){
  const stamp=String(n.created||'').slice(0,10)
  block.className='inkNote'+(editing?' writing':'')
  block.dataset.note=n.id
+ const passage=notebook.highlights.find(h=>h.id===n.highlightId)
+ if(passage)block.style.borderLeft='5px solid '+palette[passage.color]
  block.inert=app.classList.contains('focus')
  block.innerHTML='<div class="row between"><strong>'+esc(n.author)+(stamp?' <time>'+esc(stamp)+'</time>':'')+'</strong>'+
   (editing?'<div class="row">'+(typed?'':button('inkUndo','Undo','undo','flat'))+button('placeDone',inMargin(n)?'Finish inline':'Finish in margin','','',n.id)+button('finishInk','Done','','solid')+'</div>':
@@ -643,7 +755,20 @@ function noteBlock(n){
   (editing?'<label>'+(typed?'Text note':'Searchable text')+'<textarea id="transcript" rows="'+(typed?4:2)+'" placeholder="'+(typed?'Type your note…':'Type or correct the transcript')+'">'+esc(n.text)+'</textarea></label>'+
     '<div class="actions">'+(typed?'':button('transcribe','Transcribe ink','spark')+button('moreInk','More room','plus','flat'))+button('deleteInk','Delete note','','flat danger')+'</div>':
     '<div class="noteText">'+esc(n.text)+'</div>')
- if(!editing)block.append(block.querySelector('.row .row'))
+ if(!editing){
+   const actions=block.querySelector('.row .row')
+   block.append(actions)
+   const toggle=document.createElement('button')
+   toggle.className='flat noteActions'
+   toggle.textContent='•••'
+   toggle.setAttribute('aria-label','Note options')
+   toggle.setAttribute('aria-expanded','false')
+   toggle.onclick=()=>{
+     const open=block.classList.toggle('showOptions')
+     toggle.setAttribute('aria-expanded',String(open))
+   }
+   block.querySelector('.row').append(toggle)
+ }
  if(!editing)block.onclick=e=>{if(!e.target.closest('button,label,select'))editNote(n)}
  if(typed){
    if(!editing)return block
@@ -721,6 +846,9 @@ function composeSheet(focus){
  tools()
  if(!context)return
  const sheet=$('sheet'),paper=$('paper'),ink=$('marks')
+ const style=appearance(notebook.style)
+ sheet.style.setProperty('--noteSize',Math.max(18,style.pt*1.1)+'px')
+ sheet.style.setProperty('--inset',notebook.source?style.margin/6+'%':'4%')
  const notes=notebook.notes.filter(n=>n.page===page).sort((a,b)=>a.at-b.at)
  $('segments')?.remove()
  const side=!editor&&notes.some(inMargin)
@@ -797,7 +925,7 @@ async function finishInk(force=false,approved=false){
    }catch(e){toast('Ink saved. '+e.message)}
  }
  await saveNotes(id,data)
- if(n.id==='legacy-'+n.page)put(id+'#'+n.page+'note',n.text)
+ if(!data.source&&n.id==='legacy-'+n.page)put(id+'#'+n.page+'note',n.text)
  if(!force&&editor===n.id&&current?.id===id){editor=null;composeSheet(n.id)}
 }
 function searchNotes(){
@@ -834,13 +962,14 @@ async function openPaper(p,read){
  page=Math.min(doc.numPages,get('page'+p.id,1))
  window.scrollTo(0,0)
  app.className='reader'
- app.innerHTML=`<div class="bar"><div class="row">${button('back','Back','back','flat')}<strong class="truncate">${esc(p.title)}</strong>${button('exportMenu','Export','export','flat')}${button('ask','Paper chat','spark','solid')}</div><div class="tools" id="tools"></div></div>
- <div id="viewport"><div id="sheet"><canvas id="paper"></canvas><canvas id="marks"></canvas></div></div>
+ app.innerHTML=`<div class="bar"><div class="row">${button('back','Back','back','flat')}<strong class="truncate">${esc(p.title)}</strong>${notebook.source?'<button class="flat typeButton" data-a="typography" aria-label="Reading preferences">Aa</button>':''}${button('ask','Paper chat','spark','flat')}</div><div class="tools" id="tools"></div></div>
+ <div id="viewport"><div id="sheet"><canvas id="paper"></canvas><canvas id="marks"></canvas><button class="flat" id="ribbon" data-a="bookmark"></button></div></div>
  <footer>
  <button class="flat focusToggle" data-a="focus" aria-label="Reading mode" aria-pressed="false">${icon('focus')}<span>Read only</span></button>
  <div class="pages">${button('turn','Prev','back','flat','-1')}${button('jump',page+' / '+doc.numPages,'','', 'jump')}${button('turn','Next','next','flat','1')}</div>
  <select id="zoom" aria-label="Page zoom"><option value="1">Fit width</option><option value="1.5">150%</option><option value="2">200%</option></select></footer>`
  bindPageGestures($('viewport'))
+ $('viewport').addEventListener('scroll',hidePassage)
  put('pages'+p.id,doc.numPages)
  $('zoom').onchange=async()=>{
    const viewport=$('viewport'),ratio=$('zoom').value/zoom
@@ -907,16 +1036,17 @@ function tools(){
  $('viewport').style.touchAction=zoom===1&&mode==='Pan'&&!editor?'pan-y':'auto'
  const group=html=>'<div class="toolGroup">'+html+'</div>'
  $('tools').innerHTML=group(['Pan','Pen','Highlight'].map((t,i)=>button('mode',t,['pan','pen','mark'][i],mode===t?'active':'flat',t)).join('')+button('undo','Undo','undo','flat'))+
- group(button('type','Text note','type',mode==='Type'?'active':'flat')+button('insert','Inline note','plus',mode==='Insert'?'active':'flat'))+
  group(button('notebook','Notebook','note','flat'))
+ ribbon()
  for(const tool of $('tools').querySelectorAll('[data-a=mode],[data-a=type],[data-a=insert]'))tool.setAttribute('aria-pressed',tool.classList.contains('active'))
  for(const b of app.querySelectorAll('[data-a=turn]'))b.disabled=page+Number(b.dataset.v)<1||page+Number(b.dataset.v)>doc.numPages
- for(const b of app.querySelectorAll('[data-a=mode],[data-a=insert],[data-a=type],[data-a=focus],#zoom'))b.disabled=!!editor
+ for(const b of app.querySelectorAll('[data-a=mode],[data-a=undo],[data-a=notebook],[data-a=typography],[data-a=focus],#zoom'))b.disabled=!!editor
  for(const layer of document.querySelectorAll('#marks,.fragment'))layer.style.touchAction=mode==='Pan'?'auto':'none'
  $('viewport').style.height=(innerHeight-app.querySelector('.bar').offsetHeight-app.querySelector('footer').offsetHeight)+'px'
 }
 const markKey=()=>current.id+'#'+page
 async function render(){
+ hidePassage();selected=null
  const id=++renderId
  $("viewport").setAttribute('aria-busy','true')
  editor=null;context=null
@@ -936,51 +1066,101 @@ async function render(){
  $('viewport').scrollTo(0,0)
  const ink=$('marks')
  ink.width=canvas.width;ink.height=canvas.height;ink.style.visibility=''
+ const words=await pdfWords(pdfPage,page,pdfjs).catch(()=>[])
+ if(id!==renderId)return
+ ink.words=words
  marks=notebook.marks[page]||[];context=pdfPage
+ let draft=null
+ const history=[]
  function redraw(){
- const ctx=ink.getContext('2d')
- ctx.clearRect(0,0,ink.width,ink.height)
- for(const [type,...pts] of marks){
- const h=type==='Highlight'
- ctx.strokeStyle=h?'rgba(247,184,25,.44)':'#174881'
- ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=ink.width*(h?.018:.0025)
- ctx.beginPath()
- for(const [x,y] of pts)ctx.lineTo(x*ink.width,y*ink.height)
- ctx.stroke()
+   const ctx=ink.getContext('2d')
+   ctx.clearRect(0,0,ink.width,ink.height)
+   for(const h of draft?[...notebook.highlights,draft]:notebook.highlights){
+     ctx.fillStyle=palette[h.color]+'77'
+     for(const [p,x,y,r,b] of h.boxes)if(p===page)ctx.fillRect(x*ink.width,y*ink.height,(r-x)*ink.width,(b-y)*ink.height)
+   }
+   for(const [type,...pts] of marks){
+     const h=type==='Highlight'
+     ctx.strokeStyle=h?'rgba(247,184,25,.44)':'#174881'
+     ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=ink.width*(h?.018:.0025)
+     ctx.beginPath()
+     for(const [x,y] of pts)ctx.lineTo(x*ink.width,y*ink.height)
+     ctx.stroke()
+   }
  }
- }
+ ink.redraw=redraw
  redraw()
  function bindSlice(layer){
-   let active=null
-   function add(e){
+   let active=null,start,hold
+   function point(e){
      const r=layer.getBoundingClientRect()
      const x=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))
      const y=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))
-     const source=Math.min(1,((+layer.dataset.from||0)+y*layer.height)/paperHeight)
-     if(mode==='Insert'||mode==='Type'){place(source,mode==='Type');return}
-     marks.at(-1).push([+x.toFixed(5),+source.toFixed(5)])
+     return [x,Math.min(1,((+layer.dataset.from||0)+y*layer.height)/canvas.height)]
+   }
+   function add(e){
+     const pos=point(e)
+     if(mode==='Highlight')draft=selection(words,page,start,pos,get('tint','Mint'))
+     else if(mode==='Pen')marks.at(-1).push(pos)
      redraw();paintSlices()
    }
-   const paperHeight=canvas.height
-   layer.onpointerdown=e=>{
-     if(!context||mode==='Pan'||active!==null||e.width>28)return
-     if(mode==='Insert'||mode==='Type'){add(e);return}
-     active=e.pointerId;layer.setPointerCapture(active);marks.push([mode]);add(e)
+   function commit(e){
+     const h={...draft,id:crypto.randomUUID()}
+     notebook.highlights.push(h);draft=null
+     history.push(h)
+     mode='Pan';tools()
+     persist();redraw();paintSlices();showPassage(h)
    }
-   layer.onpointermove=e=>{if(active===e.pointerId)add(e)}
+   layer.oncontextmenu=e=>e.preventDefault()
+   layer.onpointerdown=e=>{
+     if(!context||editor||active!==null||e.width>28||!e.isPrimary||app.classList.contains('focus'))return
+     start=point(e)
+     active=e.pointerId
+     if(mode==='Pan'){layer.setPointerCapture(active);hold=[e.clientX,e.clientY,e.timeStamp];return}
+     layer.setPointerCapture(active)
+     if(mode==='Pen')marks.push(['Pen'])
+     add(e)
+   }
+   layer.onpointermove=e=>{
+     if(active!==e.pointerId)return
+     if(mode==='Pan'){if(hold&&Math.hypot(e.clientX-hold[0],e.clientY-hold[1])>10)hold=null;return}
+     add(e)
+   }
    layer.onlostpointercapture=layer.onpointercancel=layer.onpointerup=e=>{
      if(active!==e.pointerId)return
-     active=null;notebook.marks[page]=marks;persist()
+     active=null
+     if(id!==renderId)return
+     if(mode==='Pan'){
+       if(!hold||e.type!=='pointerup')return
+       const [x,y]=start
+       const hit=notebook.highlights.slice().reverse().find(h=>h.boxes.some(([p,l,t,r,b])=>p===page&&x>=l-.004&&x<=r+.004&&y>=t-.005&&y<=b+.005))
+       if(hit)showPassage(hit)
+       else if(e.timeStamp-hold[2]>=480){
+         draft=selection(words,page,start,start,get('tint','Mint'))
+         if(draft.quote)commit(e)
+         else draft=null
+       }
+     }else if(mode==='Highlight'){
+       if(e.type==='pointerup'){add(e);commit(e)}
+       else{draft=null;repaint()}
+     }else{history.push('mark');notebook.marks[page]=marks;persist()}
    }
  }
  ink.bindSlice=bindSlice
  bindSlice(ink)
- ink.undo=()=>{marks.pop();notebook.marks[page]=marks;persist();redraw();paintSlices()}
+ ink.undo=()=>{
+   while(history.length&&history.at(-1)!=='mark'&&!notebook.highlights.includes(history.at(-1)))history.pop()
+   const item=history.pop()
+   if(item&&item!=='mark'){removeHighlight(item);return}
+   if(!marks.length){removeHighlight(notebook.highlights.slice().reverse().find(h=>h.boxes.some(b=>b[0]===page)));return}
+   marks.pop();notebook.marks[page]=marks;persist();redraw();paintSlices()
+ }
+
  composeSheet()
  $('viewport').setAttribute('aria-busy','false')
 }
 function back(){editor=null;renderId++;doc?.destroy();doc=null;current=null;context=null;home()}
-window.goBack=()=>{if(picker.open)picker.close();else if(panel.open)panel.close();else if(current)back();else if(tab==='Library'){tab='Briefing';filter='';home()}else return false;return true}
+window.goBack=()=>{if(reflowing)return true;if($('passage'))hidePassage();else if(picker.open)picker.close();else if(panel.open)panel.close();else if(current)back();else if(tab==='Library'){tab='Briefing';filter='';home()}else return false;return true}
 window.addEventListener('resize',()=>{
  if(!current||panel.open)return
  if(editor){tools();return}
@@ -1050,6 +1230,36 @@ document.addEventListener('click',async e=>{
  case 'turn':await turnPage(Number(v));break
  case 'jump':dialog('Go to page','<input id="num" type="number" value="'+page+'">'+button('go','Go'));break
  case 'go':{const n=Number($('num').value);if(Number.isInteger(n)&&n>=1&&n<=doc.numPages){page=n;panel.close();await render()}break}
+ case 'hidePassage':hidePassage();break
+ case 'removeHighlight':removeHighlight(selected);break
+ case 'color':
+   selected.color=v;put('tint',v);persist();repaint()
+   for(const el of $('passage').querySelectorAll('[data-a=color]'))el.setAttribute('aria-pressed',String(el===b))
+   for(const el of document.querySelectorAll('.inkNote'))if(noteAt(el.dataset.note)?.highlightId===selected.id)el.style.borderLeftColor=palette[v]
+   break
+ case 'bookmark':{
+   const list=notebook.bookmarks
+   notebook.bookmarks=list.includes(page)?list.filter(p=>p!==page):[...list,page]
+   delete notebook.bookmarkOffsets
+   ribbon();persist();break}
+ case 'bookmarks':bookmarks();break
+ case 'allHighlights':{
+   const list=notebook.highlights.slice().sort((a,b)=>a.boxes[0][0]-b.boxes[0][0]||a.boxes[0][2]-b.boxes[0][2])
+   dialog('Highlights',list.map(h=>button('locate','Page '+h.boxes[0][0]+' · '+h.color+' — '+(h.quote||'Marked passage').slice(0,130),'mark','thread',h.id)).join('')||'<p>Choose Highlight and drag across a passage.</p>')
+   break}
+ case 'locate':{
+   const h=notebook.highlights.find(h=>h.id===v)
+   panel.close();page=h.boxes[0][0];mode='Pan';await render()
+   const view=$('viewport')
+   const revision=renderId
+   view.scrollTop+=passagePosition(h)[1]-innerHeight*.35
+   // Let the scroll event dismiss any previous palette before opening this one.
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+     if(revision===renderId&&!panel.open)showPassage(h)
+   }))
+   break}
+ case 'bookPage':panel.close();page=Number(v);await render();break
+ case 'typography':typography();break
  case 'type':startInline(true);break
  case 'insert':startInline();break
  case 'preferences':identity();break
@@ -1057,7 +1267,7 @@ document.addEventListener('click',async e=>{
  const name=$('author').value.trim()
  if(!name){$('author').focus();return}
  put('pdfnAuthor',name);put('autoText',$('autoText').checked);panel.close()
- if(current){editor=null;mode='Pan';tools();composeSheet();if(v==='insert'||v==='type')startInline(v==='type')}
+ if(current){editor=null;mode='Pan';tools();composeSheet();if(v==='insert'||v==='type')startInline(v==='type');else if(v.startsWith('edit:'))editNote(noteAt(v.slice(5)))}
  break}
  case 'editInk':editNote(noteAt(v));break
  case 'placement':togglePlacement(noteAt(v));composeSheet(v);break
@@ -1072,7 +1282,7 @@ document.addEventListener('click',async e=>{
  notebook.notes=notebook.notes.filter(n=>n.id!==v);editor=null;persist();tools();composeSheet();break
  case 'layout':panel.close();notebook.layout=layout()==='inline'?'side':'inline';tools();persist();composeSheet(editor);break
  case 'findNote':searchNotes();break
- case 'jumpNote':panel.close();page=noteAt(v).page;await render();composeSheet(v);break
+ case 'jumpNote':hidePassage();panel.close();page=noteAt(v).page;await render();composeSheet(v);break
  case 'exportMenu':exportMenu();break
  case 'exportFile':{
  const out=v==='pdfn'&&!$('force').checked?'hidden':$('outLayout').value
@@ -1098,21 +1308,12 @@ document.addEventListener('click',async e=>{
  mode='Pan';composeSheet();break}
  case 'notebook':
  dialog('Notebook','<div class="noteMenu">'+button('findNote','Find notes','search')+
-   button('note',get(markKey()+'note','')?'View note':'Note','note')+
+   button('bookmarks','Bookmarks','save')+button('allHighlights','Highlights','mark')+
+   button('exportMenu','Export','export')+
    button('preferences','Author','author')+
-   button('layout',layout()==='inline'?'Alongside':'Split page','book')+'</div><p class="meta">The page note stays at the bottom of this page. Switch the default layout between inline and alongside for this notebook.</p>')
+   button('layout',layout()==='inline'?'Alongside':'Split page','book')+'</div><p class="meta">Tap a highlight to write a note. Tap the ribbon to bookmark a page.</p>')
  break
  case 'undo':if(context)$('marks').undo();break
- case 'note':{
- const old=noteAt('legacy-'+page)
- if(old&&(old.strokes.length||old.author!==(author()||'Reader'))){editNote(old);break}
- dialog('Note · page '+page,'<textarea rows="6" id="note">'+esc(old?.text||get(markKey()+'note',''))+'</textarea>'+button('write','Save note','','solid'));break}
- case 'write':{
- const text=$('note').value
- put(markKey()+'note',text)
- notebook.notes=notebook.notes.filter(n=>n.id!=='legacy-'+page)
- if(text)notebook.notes.push({id:'legacy-'+page,page,at:1,text,author:author()||'Reader',strokes:[]})
- persist();panel.close();tools();composeSheet();break}
  case 'reference':await viewCitation(v);break
  case 'at':{
  const field=$('question')

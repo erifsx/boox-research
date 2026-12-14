@@ -93,3 +93,26 @@ export async function recognize(request,note){
  ]}]
  return request('generate',JSON.stringify({client:state.active,model:model.slug,input}))
 }
+
+export async function reflow(id,live,style,page){
+ const {remap}=await import('./passages.mjs')
+ const {source}=await unpack(await record('base:'+id))
+ const font=face=>read(face+'.ttf')
+ const data=structuredClone(live),name='document.'+data.source.format
+ const old=await convert(source,name,font,data.style,true)
+ const next=await convert(source,name,font,style)
+ const position=remap(data,old,next,page)
+ data.style=style
+ const base=await create(next.original,data,{source})
+ // Commit both records or neither, even on a full device.
+ const store=await db
+ await new Promise((resolve,reject)=>{
+   const tx=store.transaction('documents','readwrite')
+   const table=tx.objectStore('documents')
+   tx.oncomplete=resolve
+   tx.onabort=()=>reject(tx.error)
+   table.put(base,'base:'+id)
+   table.put(data,id)
+ })
+ return {data,page:position,bytes:next.original}
+}
