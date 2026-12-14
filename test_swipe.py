@@ -40,6 +40,47 @@ with sync_playwright() as pw:
     check(1)
     nav=p.locator('#readerNav')
     assert nav.is_hidden() and not p.get_by_text('Read only').count()
+    # Start directly on words with no toolbar action, in both directions.
+    x,y,end=p.locator('#marks').evaluate("""el=>{
+        const r=el.getBoundingClientRect()
+        for(const w of el.words){
+            const last=el.words.find(v=>Math.abs(v.top-w.top)<.002&&v.left-w.left>.18)
+            if(last&&w.left>.12&&w.top>.1&&w.top<.72)
+                return [r.left+(w.left+w.right)*r.width/2,r.top+(w.top+w.bottom)*r.height/2,
+                        r.left+(last.left+last.right)*r.width/2]
+        }
+    }""")
+    def drag_text(cancel=False):
+        def send(kind,pos):
+            session.send('Input.dispatchTouchEvent',dict(type=kind,touchPoints=[] if pos is None else [dict(x=pos,y=y)]))
+        send('touchStart',x)
+        for i in range(1,13):
+            p.wait_for_timeout(30)
+            send('touchMove',x+(end-x)*i/12)
+        send('touchCancel' if cancel else 'touchEnd',None)
+    drag_text(True)
+    assert not p.locator('#passage').count()
+    drag_text()
+    p.wait_for_selector('#passage')
+    assert nav.is_hidden()
+    check(1)
+    click('Sky')
+    click('Remove')
+    for kind in ['mouse','pen']:
+        for action,pos in [('mousePressed',end),('mouseMoved',x),('mouseReleased',x)]:
+            session.send('Input.dispatchMouseEvent',dict(type=action,x=pos,y=y,pointerType=kind,
+                button='left',buttons=0 if action=='mouseReleased' else 1))
+        p.wait_for_selector('#passage')
+        assert nav.is_hidden()
+        click('Remove')
+    # The same word should allow a quick flick to advance without leaving a mark.
+    for kind,offset in [('touchStart',0),('touchMove',-65),('touchMove',-130),('touchEnd',0)]:
+        session.send('Input.dispatchTouchEvent',dict(type=kind,
+            touchPoints=[] if kind=='touchEnd' else [dict(x=x+offset,y=y)]))
+    check(2)
+    edge(40,1)
+    assert not p.locator('#passage').count()
+    print('Direct touch, cancellation, reverse mouse and stylus drags and flick from text passed')
     edge(40,1)
     assert nav.is_hidden()
     edge(465,1)

@@ -46,9 +46,9 @@ with sync_playwright() as pw:
     click('Read paper')
     p.wait_for_selector('#paper[width]')
     p.wait_for_selector('#viewport[aria-busy=false]')
-    click('Highlight')
-    box=p.locator('#marks').bounding_box()
     columns='--columns' in sys.argv # arXiv 2612.19037v1
+    if not columns:click('Highlight')
+    box=p.locator('#marks').bounding_box()
     if columns:
         p.mouse.move(box['x']+box['width']*.10,box['y']+box['height']*.394)
         p.mouse.down()
@@ -230,9 +230,11 @@ with sync_playwright() as pw:
         assert p.locator('.inkNote').bounding_box()['width']<box['width']*.56
         export('Export PDFN')
         export('Rendered PDF')
-        click('Highlight')
         other=p.locator('.fragment:not([data-left="0"])').bounding_box()
-        p.mouse.click(other['x']+other['width']*.34,other['y']+70)
+        p.mouse.move(other['x']+other['width']*.34,other['y']+70)
+        p.mouse.down()
+        p.mouse.move(other['x']+other['width']*.65,other['y']+88,steps=5)
+        p.mouse.up()
         click('Add note')
         p.wait_for_selector('.writing')
         assert p.locator('.writing').bounding_box()['x']>=box['width']*.45

@@ -1270,11 +1270,12 @@ function showNav(visible){
  if(!visible)mode='Pan'
  tools()
 }
+const turnDistance=viewport=>Math.min(96,Math.max(48,viewport.clientWidth*.10))
 function bindPageGestures(viewport){
  let start=null
  function edge(x){
    const bounds=viewport.getBoundingClientRect()
-   const width=Math.min(96,Math.max(48,bounds.width*.10))
+   const width=turnDistance(viewport)
    return x<bounds.left+width?-1:x>bounds.right-width?1:0
  }
  const enabled=()=>context&&mode==='Pan'&&!editor&&!panel.open&&!picker.open
@@ -1303,7 +1304,7 @@ function bindPageGestures(viewport){
      return
    }
    if(!canTurn)return
-   const threshold=Math.min(96,Math.max(48,viewport.clientWidth*.10))
+   const threshold=turnDistance(viewport)
    if(Math.abs(dx)<threshold||Math.abs(dx)<2*Math.abs(dy))return
    turnPage(dx<0?1:-1).catch(err=>toast(err.message))
  })
@@ -1374,8 +1375,37 @@ async function render(){
  }
  ink.redraw=redraw
  redraw()
+ // Only one passage may own a drag, including on a page split into fragments.
+ const viewport=$('viewport')
+ viewport.onpointerdown=e=>{
+   if(!e.isPrimary||e.width>28)cancelDrag?.()
+ }
+ let cancelDrag
  function bindSlice(layer){
-   let active=null,start,hold
+   let active=null,start,hold,dragging=false
+   function cancel(){
+     active=null;hold=null;cancelDrag=null
+     if(dragging){dragging=false;draft=null;repaint()}
+   }
+   function drag(e){
+     if(!hold||hold.flick)return
+     const dx=Math.abs(e.clientX-hold.x),dy=Math.abs(e.clientY-hold.y)
+     if(!dragging){
+       if(Math.hypot(dx,dy)<=10)return
+       const touch=e.pointerType==='touch'
+       if(!hold.word||(touch&&(zoom!==1||dy>dx))){hold=null;return}
+       // Reserve fast, horizontal finger flicks for page turns. Once ink
+       // appears the selection owns the gesture, even if it speeds up.
+       const elapsed=e.timeStamp-hold.time
+       if(touch&&dx>=2*dy&&dx>elapsed&&elapsed<300){
+         if(dx>=turnDistance(viewport))hold.flick=true
+         if(hold.flick||e.type!=='pointerup')return
+       }
+       dragging=true
+     }
+     draft=selection(words,page,start,point(e),get('tint','Mint'))
+     redraw();paintSlices()
+   }
    function point(e){
      const r=layer.getBoundingClientRect()
      const x=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))
@@ -1407,17 +1437,23 @@ async function render(){
    }
    layer.oncontextmenu=e=>e.preventDefault()
    layer.onpointerdown=e=>{
-     if(!context||editor||active!==null||e.width>28||!e.isPrimary)return
+     if(!context||editor||active!==null||e.button!==0||!e.isPrimary||e.width>28)return
      start=point(e)
      active=e.pointerId
-     if(mode==='Pan'){layer.setPointerCapture(active);hold=[e.clientX,e.clientY,e.timeStamp];return}
      layer.setPointerCapture(active)
+     if(mode==='Pan'){
+       const [x,y]=start
+       const word=words.some(w=>x>=w.left-.005&&x<=w.right+.005&&y>=w.top-.004&&y<=w.bottom+.004)
+       hold={x:e.clientX,y:e.clientY,time:e.timeStamp,word}
+       cancelDrag=cancel
+       return
+     }
      if(mode==='Pen')marks.push(['Pen'])
      add(e)
    }
    layer.onpointermove=e=>{
      if(active!==e.pointerId)return
-     if(mode==='Pan'){if(hold&&Math.hypot(e.clientX-hold[0],e.clientY-hold[1])>10)hold=null;return}
+     if(mode==='Pan'){drag(e);return}
      add(e)
    }
    layer.onlostpointercapture=layer.onpointercancel=layer.onpointerup=e=>{
@@ -1425,11 +1461,20 @@ async function render(){
      active=null
      if(id!==renderId)return
      if(mode==='Pan'){
-       if(!hold||e.type!=='pointerup')return
+       cancelDrag=null
+       if(e.type!=='pointerup'){cancel();return}
+       drag(e)
+       if(dragging){
+         dragging=false;hold=null
+         e.stopPropagation()
+         commit(e)
+         return
+       }
+       if(!hold||Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10)return
        const [x,y]=start
        const hit=notebook.highlights.slice().reverse().find(h=>h.boxes.some(([p,l,t,r,b])=>p===page&&x>=l-.004&&x<=r+.004&&y>=t-.005&&y<=b+.005))
        if(hit){e.stopPropagation();showPassage(hit)}
-       else if(e.timeStamp-hold[2]>=480){
+       else if(e.timeStamp-hold.time>=480){
          draft=selection(words,page,start,start,get('tint','Mint'))
          if(draft.quote)commit(e)
          else draft=null
@@ -1545,7 +1590,7 @@ document.addEventListener('click',async e=>{
  case 'bookmarks':bookmarks();break
  case 'allHighlights':{
    const list=notebook.highlights.slice().sort((a,b)=>a.boxes[0][0]-b.boxes[0][0]||a.boxes[0][2]-b.boxes[0][2])
-   dialog('Highlights',list.map(h=>button('locate','Page '+h.boxes[0][0]+' · '+h.color+' — '+(h.quote||'Marked passage').slice(0,130),'mark','thread',h.id)).join('')||'<p>Choose Highlight and drag across a passage.</p>')
+   dialog('Highlights',list.map(h=>button('locate','Page '+h.boxes[0][0]+' · '+h.color+' — '+(h.quote||'Marked passage').slice(0,130),'mark','thread',h.id)).join('')||'<p>Drag across text to highlight a passage.</p>')
    break}
  case 'locate':{
    const h=notebook.highlights.find(h=>h.id===v)
