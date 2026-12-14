@@ -21,12 +21,47 @@ public class Main extends Activity {
     private WebView view;
     private Plan plan;
 
+    private Frontlight frontlight;
+    private void windowLight(int percent){
+        android.view.WindowManager.LayoutParams params=getWindow().getAttributes();
+        params.screenBrightness=percent<0?-1f:Math.max(.01f,percent/100f);
+        getWindow().setAttributes(params);
+    }
+    private String light(String data)throws Exception{
+        JSONObject req=new JSONObject(data);
+        boolean device=frontlight!=null;
+        if(req.has("value")){
+            if(req.getBoolean("device")!=device)throw new IllegalStateException();
+            int v=req.getInt("value");
+            if(device)frontlight.set(req.getInt("channel"),v);
+            else{
+                if(v!=-1&&(v<1||v>100))throw new IllegalArgumentException();
+                windowLight(v);
+                getPreferences(MODE_PRIVATE).edit().putInt("brightness",v).apply();
+            }
+            return "ok";
+        }
+        JSONObject state=new JSONObject().put("device",device);
+        if(device){
+            state.put("combined",frontlight.combined);
+            for(int i=0;i<2;i++)state.put("max"+i,frontlight.limit(i)).put("level"+i,frontlight.value(i));
+        }else{
+            int v=getPreferences(MODE_PRIVATE).getInt("brightness",-1);
+            int system=android.provider.Settings.System.getInt(getContentResolver(),
+                android.provider.Settings.System.SCREEN_BRIGHTNESS,128);
+            state.put("system",v<0).put("max0",100).put("level0",v<0?Math.max(1,Math.min(100,Math.round(system*100f/255))):v);
+        }
+        return state.toString();
+    }
+
     private File paper(String id) {
         if(!id.matches(ID)) throw new IllegalArgumentException("Invalid paper identifier");
         return new File(getFilesDir(),id.replace('/','_')+".pdf");
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        frontlight=Frontlight.detect();
+        if(frontlight==null)windowLight(getPreferences(MODE_PRIVATE).getInt("brightness",-1));
         plan=new Plan(this);
         view=new WebView(this);
         setContentView(view);
@@ -78,7 +113,7 @@ public class Main extends Activity {
         if(!url.getProtocol().equals("https") || url.getUserInfo()!=null)throw new IOException("Use an HTTPS address");
         HttpURLConnection c=(HttpURLConnection)url.openConnection();
         try {
-            c.setRequestProperty("User-Agent","FolioInk/0.18 (personal arXiv reader)");
+            c.setRequestProperty("User-Agent","FolioInk/0.19 (personal arXiv reader)");
             c.setConnectTimeout(20000);
             c.setReadTimeout(60000);
             int status=c.getResponseCode();
@@ -200,6 +235,16 @@ public class Main extends Activity {
     }
     class Bridge {
         @JavascriptInterface public void request(int key,String op,String data){
+            if(op.equals("light")){
+                runOnUiThread(()->{
+                    try{reply(key,true,light(data));}
+                    catch(Exception|LinkageError failure){
+                        if(frontlight!=null)frontlight=null;
+                        reply(key,false,"Light control unavailable. Reopen for Android brightness.");
+                    }
+                });
+                return;
+            }
             if(op.equals("pick")||op.equals("export")){
                 runOnUiThread(()->choose(this,key,op.equals("export"),data));return;
             }

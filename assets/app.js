@@ -681,6 +681,62 @@ function bookmarks(){
  const items=notebook.bookmarks.slice().sort((a,b)=>a-b)
  dialog('Bookmarks',items.map(p=>button('bookPage','Page '+p,'save','thread',p)).join('')||'<p>Tap the ribbon at the top right of a page to save your place.</p>')
 }
+async function lightSheet(){
+ const key=current.id
+ const send=data=>request('light',JSON.stringify(data))
+ const initial=JSON.parse(await send({}))
+ if(current?.id!==key||panel.open)return
+ const {device,combined}=initial
+ const names=device?(combined?['Brightness','Warmth']:['Cool light','Warm light']):['Brightness']
+ const row=(name,i)=>'<div class="lightRow"><label for="light'+i+'">'+name+'<output id="percent'+i+'"></output></label>'+
+   '<div><button class="flat" aria-label="Decrease '+name.toLowerCase()+'">−</button>'+
+   '<input id="light'+i+'" type="range" aria-label="'+name+'" min="'+(device?0:1)+'" max="'+initial['max'+i]+'">'+
+   '<button class="flat" aria-label="Increase '+name.toLowerCase()+'">+</button></div></div>'
+ dialog('Reading light','<section id="lightSheet">'+names.map(row).join('')+
+  '<div class="row between">'+(device?'<button class="flat" id="resetLight">Restore previous levels</button>':
+  '<label class="opt"><input id="followLight" type="checkbox">Use system brightness</label>')+
+  button('close','Done','','solid')+'</div><p class="meta" role="status">'+
+  (device?'Changes apply to the whole device.':'Manual brightness applies only to Folio Reader.')+'</p></section>')
+ const sheet=$('lightSheet'),system=$('followLight')
+ const write=(channel,value)=>send({device,channel,value}).catch(e=>{
+   sheet.querySelector('p').textContent=e.message
+   for(const el of sheet.querySelectorAll('input,button:not([data-a])'))el.disabled=true
+ })
+ const controls=names.map((name,i)=>{
+   const slider=$('light'+i),output=$('percent'+i),[minus,plus]=slider.parentNode.querySelectorAll('button')
+   function display(value){
+     slider.value=value
+     const pct=Math.round(slider.valueAsNumber*100/Number(slider.max))+'%'
+     output.textContent=system?.checked?'System':pct
+     slider.setAttribute('aria-valuetext',output.textContent)
+     minus.disabled=slider.value===slider.min
+     plus.disabled=slider.value===slider.max
+   }
+   function set(value){
+     if(system)system.checked=false
+     display(value)
+     write(i,slider.valueAsNumber)
+   }
+   slider.oninput=()=>set(slider.valueAsNumber)
+   minus.onclick=()=>set(slider.valueAsNumber-1)
+   plus.onclick=()=>set(slider.valueAsNumber+1)
+   return {display,set,slider}
+ })
+ if(system){
+   system.checked=initial.system
+   system.onchange=async()=>{
+     const control=controls[0]
+     if(!system.checked){control.set(control.slider.valueAsNumber);return}
+     control.display(control.slider.value)
+     await write(0,-1)
+     try{
+       const state=JSON.parse(await send({}))
+       if(system.checked)control.display(state.level0)
+     }catch(e){sheet.querySelector('p').textContent=e.message}
+   }
+ }else $('resetLight').onclick=()=>controls.forEach((c,i)=>c.set(initial['level'+i]))
+ controls.forEach((c,i)=>c.display(initial['level'+i]))
+}
 function typography(){
  const style=appearance(notebook.style)
  const choices=(key,items)=>'<div class="choices">'+items.map(([v,label])=>
@@ -967,7 +1023,7 @@ async function openPaper(p,read){
  <footer>
  <button class="flat focusToggle" data-a="focus" aria-label="Reading mode" aria-pressed="false">${icon('focus')}<span>Read only</span></button>
  <div class="pages">${button('turn','Prev','back','flat','-1')}${button('jump',page+' / '+doc.numPages,'','', 'jump')}${button('turn','Next','next','flat','1')}</div>
- <select id="zoom" aria-label="Page zoom"><option value="1">Fit width</option><option value="1.5">150%</option><option value="2">200%</option></select></footer>`
+ <div class="readerDisplay"><button class="flat" data-a="light" aria-label="Reading light" title="Reading light">${icon('sun')}</button><select id="zoom" aria-label="Page zoom"><option value="1">Fit width</option><option value="1.5">150%</option><option value="2">200%</option></select></div></footer>`
  bindPageGestures($('viewport'))
  $('viewport').addEventListener('scroll',hidePassage)
  put('pages'+p.id,doc.numPages)
@@ -1259,6 +1315,7 @@ document.addEventListener('click',async e=>{
    }))
    break}
  case 'bookPage':panel.close();page=Number(v);await render();break
+ case 'light':await lightSheet();break
  case 'typography':typography();break
  case 'type':startInline(true);break
  case 'insert':startInline();break
