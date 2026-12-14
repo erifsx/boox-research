@@ -64,6 +64,7 @@ jobs:
           adb shell mkdir -p /sdcard/Download
           echo '<h1>A study of memory</h1><p>How do readers retain information? Every new experiment begins with a question worth revisiting. We compare two approaches to note taking during a study of memory.</p><p>The next day, readers return to the same passage and try to explain what they remember.</p>' > Sample.html
           adb push Sample.html /sdcard/Download/Sample.html
+          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/Sample.html
           adb push Sample.pdfn /sdcard/Download/Sample.pdfn
           adb shell ls -l /sdcard/Download/Sample.pdfn
           adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/Sample.pdfn

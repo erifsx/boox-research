@@ -10,12 +10,19 @@ def reader():
     tap('Save settings')
     tap('Library')
     tap('Import file')
-    time.sleep(1)
-    try:tap('Sample.html',2)
-    except AssertionError:
-        tap('Show roots|Show navigation drawer|Navigate up')
-        tap('Downloads')
-        tap('Sample.html')
+    time.sleep(3)
+    for attempt in range(5):
+        entries=labels(tree())
+        if 'Sample.html' in entries:
+            tap('Sample.html')
+            break
+        if 'Open from' in entries:
+            time.sleep(1)
+            tap('Downloads')
+        elif 'Downloads' not in entries:
+            tap('Show roots|Show navigation drawer|Navigate up')
+        time.sleep(2)
+    else:tap('Sample.html',12)
     find('1 / 1',20)
     time.sleep(2)
     tap('Bookmark page')
