@@ -14,6 +14,8 @@ An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 o
 
 Chromium tablet renders with a sample article. [Larger text](docs/reader/Reflow.png) · [Bookmarks](docs/reader/Bookmarks.png) · [Design review](DESIGN.md#reader-review-018)
 
+Android 16 tablet captures · [Selection](docs/reader/tablet/passage.png) · [Preferences](docs/reader/tablet/preferences.png) · [Reflow](docs/reader/tablet/reflow.png) · [Reopened highlight](docs/reader/tablet/restored.png)
+
 [Download the example notebook](docs/reader/FieldNotes.pdfn) and import it from Library to try the linked note, bookmark and reading preferences.
 
 - Choose **Highlight** and drag across a passage. In Pan mode, long press a word or tap an existing highlight. Pick Mint, Gold, Sky, Rose or Lilac. Choose **Text note** or **Handwrite**. A check mark identifies the chosen color. Selection uses estimated word positions on text PDFs. On scans, drag a horizontal highlight over the relevant area.
@@ -190,7 +192,7 @@ Set KEYSTORE and KEY_PASS to reuse your own signing key for future builds. The d
 
 ## Checks
 
-[Android tablet checks](https://github.com/erifsx/boox-research/actions/runs/49335180991) cover import, typography, notes, highlights and bookmark persistence.
+[Android tablet checks](https://github.com/erifsx/boox-research/actions/runs/49335936131) cover import, typography, notes, highlights and bookmark persistence.
 
 Run `node test_passages.mjs` for exact word ranges through three font changes, color, bookmarks and PDFN validation. Passing the six-file fixture folder as an argument also exercises typography for each import type. Run `python3 test_reader.py /path/to/1706.03762.pdf /tmp/reader` for browser interaction and screenshots.
 
