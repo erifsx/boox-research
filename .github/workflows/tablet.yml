@@ -1,0 +1,67 @@
+name: Android tablet QA
+on:
+  push:
+    branches: [qa/tablet-v0.14]
+permissions:
+  contents: read
+jobs:
+  tablet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare official Android emulator and release
+        run: |
+          mkdir results
+          curl -fsSL --retry 3 https://github.com/erifsx/boox-research/releases/download/v0.14/FolioInk.apk -o app.apk
+          echo 'c394fb7e33f1c4a096cb39b4b129932efd457e9518fb115a7cd9a7205ddf5463  app.apk' | sha256sum -c -
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          python -m pip install -q uiautomator2
+          node qa/fixture.mjs
+      - name: Start Android 16 tablet
+        run: |
+          image="system-images;android-36;google_apis;x86_64"
+          sdkmanager --install "emulator" "platform-tools" "$image" > /tmp/sdklog || { tail -c 600 /tmp/sdklog; exit 1; }
+          echo no | avdmanager create avd -n Tablet -k "$image" --force
+          cat >> ~/.android/avd/Tablet.avd/config.ini <<END
+          hw.lcd.width=1600
+          hw.lcd.height=2400
+          hw.lcd.density=320
+          hw.keyboard=yes
+          hw.ramSize=3072
+          END
+          emulator @Tablet -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 2 >results/emulator.log 2>&1 &
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -30 results/emulator.log; exit 1; }
+          adb shell wm size 1600x2400
+          adb shell wm density 320
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put system user_rotation 0
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell input keyevent 82
+          adb shell dumpsys webviewupdate | head -15
+          adb install app.apk
+          adb push Sample.pdfn /sdcard/Download/
+          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/Sample.pdfn
+          set -o pipefail
+          python -u qa/tablet.py | tee results/tests.txt
+      - if: always()
+        run: |
+          timeout 10 adb logcat -d -v brief 'AndroidRuntime:E' 'chromium:W' 'ActivityManager:W' '*:S' > results/logcat.txt || true
+          tail -40 results/logcat.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tablet
+          path: results
+          retention-days: 5
