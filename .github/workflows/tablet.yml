@@ -1,7 +1,7 @@
 name: Android tablet QA
 on:
   push:
-    branches: [qa/tablet-v0.20]
+    branches: [qa/tablet-v0.21]
 permissions:
   contents: write
 jobs:
@@ -18,8 +18,8 @@ jobs:
       - name: Prepare official Android emulator and release
         run: |
           mkdir results
-          curl -fsSL --retry 3 https://github.com/erifsx/boox-research/releases/download/v0.19/FolioInk.apk -o app.apk
-          echo 'cbb6550359ca2ca2377b00e1e12b7afdb1146907ac22a811c7c2297586841449  app.apk' | sha256sum -c -
+          curl -fsSL --retry 3 https://github.com/erifsx/boox-research/releases/download/v0.20/FolioInk.apk -o app.apk
+          echo 'd72923f3a8f30eea4db6d1a86f43ed7532e77cd9d2f3a4c49d1993164a597536  app.apk' | sha256sum -c -
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
@@ -58,7 +58,7 @@ jobs:
           adb shell input keyevent 82
           adb shell dumpsys webviewupdate | head -15
           adb install app.apk
-          echo 'd72923f3a8f30eea4db6d1a86f43ed7532e77cd9d2f3a4c49d1993164a597536  candidate.apk' | sha256sum -c -
+          echo 'f7b85064ffd4556d183889e8b2e60db824f0c0c072d734a93b12645934e5db21  candidate.apk' | sha256sum -c -
           adb install -r candidate.apk
           adb shell dumpsys package io.erifsx.folioink.reader | grep versionName
           adb shell mkdir -p /sdcard/Download
