@@ -29,6 +29,8 @@ with sync_playwright() as pw:
     }}""")
     p.goto('https://appassets.androidplatform.net/index.html')
     def click(title):
+        if title in ['Back','Paper chat','Reading preferences','Notebook','Highlight'] and p.locator('#readerNav[hidden]').count():
+            p.get_by_role('button',name='Reading tools',exact=True).click()
         if title in ['Export','Author','Find notes','Alongside','Split page']:
             click('Notebook')
         if title in ['Expand','Show in margin','Reply','Edit text','Show inline']:
@@ -220,11 +222,9 @@ with sync_playwright() as pw:
     assert 'parallel' in p.locator('.noteColumn .noteText').inner_text()
     p.locator('#viewport').evaluate('v=>v.scrollTop=0')
     shot('TextNotes')
-    click('Reading mode')
     assert p.locator('.bar').is_hidden()
-    assert p.locator('.inkNote button:visible').count()==0
-    shot('FocusNotes')
-    click('Reading mode')
+    assert p.locator('.noteActions:visible').count()==2
+    shot('HiddenNavNotes')
     click('Edit text')
     assert 'Table 1' in p.locator('#transcript').input_value()
     assert p.locator('.writing .writingPad').count()==0

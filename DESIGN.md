@@ -1,3 +1,11 @@
+# Reader review · 0.20
+
+The reader opens on the document. A short tap in Pan reveals the top bar. A second tap or a page turn puts it away. The footer menu keeps tools reachable when an expanded note covers the page. Hiding the bar returns the pen to Pan so the next tap cannot leave ink.
+
+The separate Read only mode has been removed. Notes and highlights respond in place, and the ribbon and sun stay visible. Edge taps still turn pages at fit width. Long presses, scrolling and writing leave the bar alone.
+
+[Default view](docs/reader/Reading.png) · [Tools visible](docs/reader/Navigation.png)
+
 # Folio Ink design review · 0.13
 
 Reading and writing should feel like working on the same sheet of paper. The main design test is whether you can return to a passage, mark it, ask a question and keep reading without losing your place.

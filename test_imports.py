@@ -29,7 +29,10 @@ with sync_playwright() as pw:
       reply(k,true,data)
     }}""")
     p.goto('https://appassets.androidplatform.net/index.html')
-    def click(title):p.get_by_role('button',name=title,exact=True).first.click()
+    def click(title):
+        if title in ['Back','Paper chat','Reading preferences','Notebook','Highlight'] and p.locator('#readerNav[hidden]').count():
+            p.get_by_role('button',name='Reading tools',exact=True).click()
+        p.get_by_role('button',name=title,exact=True).first.click()
     def shot(title):p.screenshot(path=out/(title+'.png'))
     click('Settings')
     p.locator('#noteAuthor').fill('Sam Lee')

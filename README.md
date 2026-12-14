@@ -1,23 +1,31 @@
-# Folio Ink 0.19
+# Folio Ink 0.20
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
 
 [Design audit and before-and-after comparison](DESIGN.md)
 
-**Updating from 0.18** — Install the APK over Folio Reader to keep your library.
+**Updating from 0.18 or 0.19** — Install the APK over Folio Reader to keep your library.
 
 **Moving from 0.17** — This build installs alongside Folio Ink as **Folio Reader** (`io.erifsx.folioink.reader`). The previous signing key was lost in a workspace reset. Keep your old app installed. Use Export → Export PDFN there and Library → Import file here for each notebook. Check the imported notes before removing any old files. Chat histories and settings stay in the old app. Sign in again in the new one.
 
 ## Reading light
 
-Tap the **sun beside zoom** while reading any document, including in Read only mode. Drag a slider or tap − and + for one hardware step. The sheet leaves the page brightness unchanged until you adjust a control.
+Tap the **sun beside zoom** while reading any document. Drag a slider or tap − and + for one hardware step. The sheet leaves the page brightness unchanged until you adjust a control.
 
 - On BOOX firmware exposing both channels, the panel shows **Brightness and Warmth** or **Cool light and Warm light**. Changes take effect immediately across the device. **Restore previous levels** returns both channels to their values when the panel opened.
 - If the BOOX interface is unavailable, Folio uses Android window brightness. Manual levels are remembered across launches. **Use system brightness** clears the override. This fallback controls only the app window and depends on the device honoring Android brightness requests. If firmware rejects an adjustment, reopen the panel for Android brightness or use the device control center.
 
-[Brightness and warmth](docs/reader/Light.png) · [Independent channels in Read only](docs/reader/Dual.png). Both previews use simulated BOOX hardware. Physical Note Air 5C behavior depends on firmware and remains unverified.
+[Brightness and warmth](docs/reader/Light.png) · [Independent channels](docs/reader/Dual.png). Both previews use simulated BOOX hardware. Physical Note Air 5C behavior depends on firmware and remains unverified.
 
 ## Reader
+
+The top bar starts hidden. In **Pan**, tap an unmarked area near the center to show or hide it. Turning the page in Pan hides it again. Tap a highlight or note to work on it directly. Bookmarks and the reading light are always available.
+
+The lower-left **Reading tools** menu also toggles the bar. Use it to put away Pen or Highlight and return to Pan.
+
+| Reading | After a tap |
+|---|---|
+| ![Reading with an inline note](docs/reader/Reading.png) | ![Top navigation and annotation tools](docs/reader/Navigation.png) |
 
 | [Select a passage](docs/reader/Passage.png) | [Add a note](docs/reader/Notes.png) | [Change type](docs/reader/Type.png) |
 |---|---|---|
@@ -25,7 +33,7 @@ Tap the **sun beside zoom** while reading any document, including in Read only m
 
 Chromium tablet renders with a sample article. [Larger text](docs/reader/Reflow.png) · [Bookmarks](docs/reader/Bookmarks.png) · [Design review](DESIGN.md#reader-review-018)
 
-Android 16 tablet captures · [Selection](docs/reader/tablet/passage.png) · [Preferences](docs/reader/tablet/preferences.png) · [Reflow](docs/reader/tablet/reflow.png) · [Reopened highlight](docs/reader/tablet/restored.png)
+Earlier Android 16 tablet captures · [Selection](docs/reader/tablet/passage.png) · [Preferences](docs/reader/tablet/preferences.png) · [Reflow](docs/reader/tablet/reflow.png) · [Reopened highlight](docs/reader/tablet/restored.png)
 
 [Download the example notebook](docs/reader/FieldNotes.pdfn) and import it from Library to try the linked note, bookmark and reading preferences.
 
@@ -51,9 +59,9 @@ Earlier portrait renders of the bundled interface in Chromium at 1860 × 2480. T
 
 ## Try it
 
-1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.19/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `cbb6550359ca2ca2377b00e1e12b7afdb1146907ac22a811c7c2297586841449`.
+1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.20/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `d72923f3a8f30eea4db6d1a86f43ed7532e77cd9d2f3a4c49d1993164a597536`.
 2. The sample edition starts with three older papers. Tap Refresh to fetch up to 40 newest submissions across the selected topics. Tap + Topics to replace the AI, language and machine learning categories with your categories or search phrases. Topics are combined with OR. Filters apply within this batch. arXiv updates on its own publication schedule.
-3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. At **Fit width** in **Pan** or **Read only**, tap the right edge or swipe left to advance. Tap the left edge or swipe right to go back. Use one finger on the paper. The outer 10% on each side accepts taps (48–96 CSS pixels). Vertical swipes scroll. When zoomed in, drag to pan in either direction. Page gestures are disabled while editing or using annotation tools. Use the footer menu to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes recent ink or a highlight without attached notes. Tap **Read only** to hide the tools and prevent accidental edits. Tap **Show tools** to resume writing.
+3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. At **Fit width** in **Pan**, tap the right edge or swipe left to advance. Tap the left edge or swipe right to go back. Use one finger on the paper. The outer 10% on each side accepts taps (48–96 CSS pixels). Vertical swipes scroll. When zoomed in, drag to pan in either direction. Page gestures are disabled while editing or using annotation tools. Use the footer menu to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes recent ink or a highlight without attached notes. Tap near the center in Pan to show or hide the tools.
 4. New downloads get a PDFN notebook automatically. Existing downloads convert on opening. Keep exported backups because uninstalling or clearing app storage removes the library and edits. Large papers can exceed device memory. The download cap is 100 MB. The reader uses WebView ink without native Boox pen acceleration.
 
 ## Books, articles and Word documents
@@ -117,7 +125,7 @@ Use **Notebook → Author** to change the display name or turn on automatic tran
 
 Use **Notebook → Export** to choose the exact original, editable PDFN or a rendered PDF. **Force visible notes in PDFN** is on by default. Turn it off to leave ordinary viewer pages unmarked while keeping notes embedded. **Library → Import file** opens an independent editable copy. Notes by another author have a **Reply** action which inserts a separate note at the same point. Author names are self-reported. Sync imports separate copies. It does not merge annotations.
 
-[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.19/pdfn-cli.zip) · [Format and command reference](PDFN.md)
+[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.20/pdfn-cli.zip) · [Format and command reference](PDFN.md)
 
 | Growing writing area | Inline | Alongside | Two authors |
 |---|---|---|---|
@@ -203,7 +211,9 @@ Set KEYSTORE and KEY_PASS to reuse your own signing key for future builds. The d
 
 ## Checks
 
-[Android 16 upgrade and brightness test](https://github.com/erifsx/boox-research/actions/runs/49338313866) · [Manual brightness](docs/reader/tablet/manual.png) · [Read only](docs/reader/tablet/focus.png) · [System brightness](docs/reader/tablet/system.png)
+[Android 16 upgrade and tap navigation test](https://github.com/erifsx/boox-research/actions/runs/49342515047) · [Reading](docs/reader/tablet/reading.png) · [Tools](docs/reader/tablet/navigation.png) · [Inline note](docs/reader/tablet/notes.png)
+
+[Android 16 upgrade and brightness test](https://github.com/erifsx/boox-research/actions/runs/49338313866) · [Manual brightness](docs/reader/tablet/manual.png) · [0.19 reading view](docs/reader/tablet/focus.png) · [System brightness](docs/reader/tablet/system.png)
 
 Run `python3 test_light.py /tmp/reader-light` to exercise the light controls with a simulated Android bridge. Compile `Frontlight.java` and `FrontlightTest.java` with `javac -d /tmp/light-tests Frontlight.java FrontlightTest.java`, then run `java -ea -cp /tmp/light-tests io.erifsx.folioink.FrontlightTest`. The mock controller checks channel choices, ranges and rejected writes. For background on firmware interfaces, see the [Onyx sample](https://github.com/onyx-intl/OnyxAndroidDemo/blob/ec512c79c0d39c1e294214d36580ce4c914bbea6/doc/FrontLightController.md) and [Android device support in KOReader](https://github.com/koreader/android-luajit-launcher/tree/e1ae6a9/app/src/main/java/org/koreader/launcher/device/lights).
 

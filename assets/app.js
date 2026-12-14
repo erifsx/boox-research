@@ -803,7 +803,6 @@ function noteBlock(n){
  block.dataset.note=n.id
  const passage=notebook.highlights.find(h=>h.id===n.highlightId)
  if(passage)block.style.borderLeft='5px solid '+palette[passage.color]
- block.inert=app.classList.contains('focus')
  block.innerHTML='<div class="row between"><strong>'+esc(n.author)+(stamp?' <time>'+esc(stamp)+'</time>':'')+'</strong>'+
   (editing?'<div class="row">'+(typed?'':button('inkUndo','Undo','undo','flat'))+button('placeDone',inMargin(n)?'Finish inline':'Finish in margin','','',n.id)+button('finishInk','Done','','solid')+'</div>':
    '<div class="row">'+button('placement',inMargin(n)?'Show inline':'Show in margin','','',n.id)+button('editInk',author()&&n.author!==author()?'Reply':typed?'Edit text':'Expand',typed?'':'plus','flat',n.id)+'</div>')+'</div>'+
@@ -1018,10 +1017,10 @@ async function openPaper(p,read){
  page=Math.min(doc.numPages,get('page'+p.id,1))
  window.scrollTo(0,0)
  app.className='reader'
- app.innerHTML=`<div class="bar"><div class="row">${button('back','Back','back','flat')}<strong class="truncate">${esc(p.title)}</strong>${notebook.source?'<button class="flat typeButton" data-a="typography" aria-label="Reading preferences">Aa</button>':''}${button('ask','Paper chat','spark','flat')}</div><div class="tools" id="tools"></div></div>
+ app.innerHTML=`<div class="bar" id="readerNav" hidden><div class="row">${button('back','Back','back','flat')}<strong class="truncate">${esc(p.title)}</strong>${notebook.source?'<button class="flat typeButton" data-a="typography" aria-label="Reading preferences">Aa</button>':''}${button('ask','Paper chat','spark','flat')}</div><div class="tools" id="tools"></div></div>
  <div id="viewport"><div id="sheet"><canvas id="paper"></canvas><canvas id="marks"></canvas><button class="flat" id="ribbon" data-a="bookmark"></button></div></div>
  <footer>
- <button class="flat focusToggle" data-a="focus" aria-label="Reading mode" aria-pressed="false">${icon('focus')}<span>Read only</span></button>
+ <button class="flat" data-a="nav" aria-controls="readerNav" aria-expanded="false" aria-label="Reading tools">${icon('menu')}</button>
  <div class="pages">${button('turn','Prev','back','flat','-1')}${button('jump',page+' / '+doc.numPages,'','', 'jump')}${button('turn','Next','next','flat','1')}</div>
  <div class="readerDisplay"><button class="flat" data-a="light" aria-label="Reading light" title="Reading light">${icon('sun')}</button><select id="zoom" aria-label="Page zoom"><option value="1">Fit width</option><option value="1.5">150%</option><option value="2">200%</option></select></div></footer>`
  bindPageGestures($('viewport'))
@@ -1038,6 +1037,14 @@ async function openPaper(p,read){
  await render()
  }finally{opening=false}
 }
+function showNav(visible){
+ const nav=$('readerNav')
+ if(!nav||nav.hidden!==visible)return
+ nav.hidden=!visible
+ app.querySelector('[data-a=nav]').setAttribute('aria-expanded',String(visible))
+ if(!visible)mode='Pan'
+ tools()
+}
 function bindPageGestures(viewport){
  let start=null
  function edge(x){
@@ -1045,26 +1052,18 @@ function bindPageGestures(viewport){
    const width=Math.min(96,Math.max(48,bounds.width*.10))
    return x<bounds.left+width?-1:x>bounds.right-width?1:0
  }
- const enabled=()=>context&&mode==='Pan'&&zoom===1&&!editor&&!panel.open&&!picker.open
+ const enabled=()=>context&&mode==='Pan'&&!editor&&!panel.open&&!picker.open
  viewport.addEventListener('pointerdown',e=>{
    start=null
-   if(e.pointerType!=='touch'||!e.isPrimary||!enabled()||
+   if(!e.isPrimary||e.button!==0||e.width>28||!enabled()||
       e.target.closest('button,input,textarea,select,.inkNote'))return
-   let side=edge(e.clientX)
-   // In read-only mode inert notes are skipped by browser hit testing.
-   if(side&&app.classList.contains('focus')){
-     for(const note of viewport.querySelectorAll('.inkNote')){
-       const r=note.getBoundingClientRect()
-       if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){side=0;break}
-     }
-   }
-   start={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,renderId,side}
+   start={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,renderId,side:edge(e.clientX),tap:true}
  })
  viewport.addEventListener('pointercancel',()=>{start=null})
  viewport.addEventListener('pointermove',e=>{
    if(!start||start.id!==e.pointerId)return
    const dy=Math.abs(e.clientY-start.y)
-   if(Math.hypot(e.clientX-start.x,dy)>12)start.side=0
+   if(Math.hypot(e.clientX-start.x,dy)>10)start.tap=false
    if(dy>16&&dy>Math.abs(e.clientX-start.x))start=null
  })
  viewport.addEventListener('pointerup',e=>{
@@ -1072,10 +1071,13 @@ function bindPageGestures(viewport){
    start=null
    if(!s||s.id!==e.pointerId||s.renderId!==renderId||!enabled()||e.timeStamp-s.time>900)return
    const dx=e.clientX-s.x,dy=e.clientY-s.y
-   if(s.side&&e.timeStamp-s.time<=350&&Math.hypot(dx,dy)<=12&&edge(e.clientX)===s.side){
-     turnPage(s.side).catch(err=>toast(err.message))
+   const canTurn=zoom===1&&e.pointerType==='touch'
+   if(s.tap&&e.timeStamp-s.time<=350&&Math.hypot(dx,dy)<=10&&edge(e.clientX)===s.side){
+     if(!s.side)showNav($('readerNav').hidden)
+     else if(canTurn)turnPage(s.side).catch(err=>toast(err.message))
      return
    }
+   if(!canTurn)return
    const threshold=Math.min(96,Math.max(48,viewport.clientWidth*.10))
    if(Math.abs(dx)<threshold||Math.abs(dx)<2*Math.abs(dy))return
    turnPage(dx<0?1:-1).catch(err=>toast(err.message))
@@ -1084,6 +1086,7 @@ function bindPageGestures(viewport){
 async function turnPage(step){
  const next=page+step
  if(next<1||next>doc.numPages)return
+ if(mode==='Pan')showNav(false)
  page=next
  await render()
 }
@@ -1096,7 +1099,7 @@ function tools(){
  ribbon()
  for(const tool of $('tools').querySelectorAll('[data-a=mode],[data-a=type],[data-a=insert]'))tool.setAttribute('aria-pressed',tool.classList.contains('active'))
  for(const b of app.querySelectorAll('[data-a=turn]'))b.disabled=page+Number(b.dataset.v)<1||page+Number(b.dataset.v)>doc.numPages
- for(const b of app.querySelectorAll('[data-a=mode],[data-a=undo],[data-a=notebook],[data-a=typography],[data-a=focus],#zoom'))b.disabled=!!editor
+ for(const b of app.querySelectorAll('[data-a=mode],[data-a=undo],[data-a=notebook],[data-a=typography],#zoom'))b.disabled=!!editor
  for(const layer of document.querySelectorAll('#marks,.fragment'))layer.style.touchAction=mode==='Pan'?'auto':'none'
  $('viewport').style.height=(innerHeight-app.querySelector('.bar').offsetHeight-app.querySelector('footer').offsetHeight)+'px'
 }
@@ -1169,7 +1172,7 @@ async function render(){
    }
    layer.oncontextmenu=e=>e.preventDefault()
    layer.onpointerdown=e=>{
-     if(!context||editor||active!==null||e.width>28||!e.isPrimary||app.classList.contains('focus'))return
+     if(!context||editor||active!==null||e.width>28||!e.isPrimary)return
      start=point(e)
      active=e.pointerId
      if(mode==='Pan'){layer.setPointerCapture(active);hold=[e.clientX,e.clientY,e.timeStamp];return}
@@ -1190,7 +1193,7 @@ async function render(){
        if(!hold||e.type!=='pointerup')return
        const [x,y]=start
        const hit=notebook.highlights.slice().reverse().find(h=>h.boxes.some(([p,l,t,r,b])=>p===page&&x>=l-.004&&x<=r+.004&&y>=t-.005&&y<=b+.005))
-       if(hit)showPassage(hit)
+       if(hit){e.stopPropagation();showPassage(hit)}
        else if(e.timeStamp-hold[2]>=480){
          draft=selection(words,page,start,start,get('tint','Mint'))
          if(draft.quote)commit(e)
@@ -1357,12 +1360,7 @@ document.addEventListener('click',async e=>{
  }finally{b.disabled=false}
  break}
  case 'mode':mode=v;tools();break
- case 'focus':{
- const focus=app.classList.toggle('focus')
- b.setAttribute('aria-pressed',String(focus))
- b.querySelector('span').textContent=focus?'Show tools':'Read only'
- b.innerHTML=icon(focus?'restore':'focus')+b.querySelector('span').outerHTML
- mode='Pan';composeSheet();break}
+ case 'nav':showNav($('readerNav').hidden);break
  case 'notebook':
  dialog('Notebook','<div class="noteMenu">'+button('findNote','Find notes','search')+
    button('bookmarks','Bookmarks','save')+button('allHighlights','Highlights','mark')+

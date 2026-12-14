@@ -32,7 +32,10 @@ with sync_playwright() as pw:
       reply(k,true,data)
     }}""")
     p.goto('https://appassets.androidplatform.net/index.html')
-    def click(title):p.get_by_role('button',name=title,exact=True).first.click()
+    def click(title):
+        if title in ['Back','Paper chat','Reading preferences','Notebook','Highlight'] and p.locator('#readerNav[hidden]').count():
+            p.get_by_role('button',name='Reading tools',exact=True).click()
+        p.get_by_role('button',name=title,exact=True).first.click()
     def ready():p.wait_for_selector('#viewport[aria-busy=false]')
     def shot(name):p.wait_for_timeout(230);p.screenshot(path=out/(name+'.png'))
     def mark(word,count):
@@ -71,6 +74,13 @@ with sync_playwright() as pw:
     (out/'book.pdfn').write_bytes(b''.join(base64.b64decode(c) for c in p.evaluate('chunks')))
     click('Back');p.reload();click('Library');click('Continue reading');ready()
     assert p.locator('.noteText').inner_text().startswith('How does the orbital')
+    assert p.locator('#readerNav').is_hidden()
+    shot('Reading')
+    p.touchscreen.tap(420,160)
+    assert p.locator('#readerNav').is_visible()
+    shot('Navigation')
+    p.touchscreen.tap(420,320)
+    assert p.locator('#readerNav').is_hidden()
     click('Notebook');click('Highlights')
     assert p.locator('[data-a=locate]').count()==1
     p.locator('[data-a=locate]').click()
