@@ -110,6 +110,16 @@ final class Services {
         if(answer.length()==0)throw new IOException("No answer from Claude");
         return answer.toString();
     }
+    // Public indexes never receive a configured web engine's credentials.
+    static String publicSearch(String op,String query)throws Exception{
+        String q=URLEncoder.encode(query,"UTF-8");
+        String url;
+        if(op.equals("hnSearch"))url="https://hn.algolia.com/api/v1/search?query="+q+"&tags=story&hitsPerPage=8";
+        else if(op.equals("patentSearch"))url="https://patents.google.com/xhr/query?url="+
+            URLEncoder.encode("q="+q+"&num=10","UTF-8")+"&exp=";
+        else throw new IOException("Unknown search source");
+        return https(url,"",false,null);
+    }
     static String search(JSONObject cfg,String query)throws Exception{
         boolean tavily="tavily".equals(cfg.optString("engine"));
         String result;

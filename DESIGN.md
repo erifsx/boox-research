@@ -1,3 +1,9 @@
+# Search sources · 0.24
+
+The briefing and chat use the same picker. Checkboxes show that several sources can run together. Save defaults once under Search. Changes inside the picker apply to that session. Each service owns a collapsible group and reports its own loading, empty or error state. The first result stays visible so a long list from one index does not push every other source out of reach.
+
+Hacker News distinguishes the discussion from the linked article. Google Patents offers the publication page and the PDF when present. Inside chat, these actions explicitly add the selected document to the conversation.
+
 # Handwriting guides and timing · 0.23
 
 **Recommendation for this build** — Expand immediately, move the page after two seconds of inactivity near its lower edge, then start recognition at three seconds. These timings are starting points for BOOX testing. The sources below do not establish an optimal e-ink scroll delay.

@@ -1,10 +1,10 @@
-# Folio Ink 0.23
+# Folio Ink 0.24
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
 
 [Design audit and before-and-after comparison](DESIGN.md)
 
-**Updating from 0.18 through 0.22** — Install the APK over Folio Reader to keep your library.
+**Updating from 0.18 through 0.23** — Install the APK over Folio Reader to keep your library.
 
 **Moving from 0.17** — This build installs alongside Folio Ink as **Folio Reader** (`io.erifsx.folioink.reader`). The previous signing key was lost in a workspace reset. Keep your old app installed. Use Export → Export PDFN there and Library → Import file here for each notebook. Check the imported notes before removing any old files. Chat histories and settings stay in the old app. Sign in again in the new one.
 
@@ -59,7 +59,7 @@ Earlier portrait renders of the bundled interface in Chromium at 1860 × 2480. T
 
 ## Try it
 
-1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.23/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `3edb6e1f05ddaef9144784bbf11b696f7750925ce8dfd43e2ff9813bf588ffb5`.
+1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.24/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `fd714e72366b85149982d8c2881a05d6201c7a44d078ec3e3dd2d4948cb0b23d`.
 2. The sample edition starts with three older papers. Tap Refresh to fetch up to 40 newest submissions across the selected topics. Tap + Topics to replace the AI, language and machine learning categories with your categories or search phrases. Topics are combined with OR. Filters apply within this batch. arXiv updates on its own publication schedule.
 3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. At **Fit width** in **Pan**, tap the right edge or swipe left to advance. Tap the left edge or swipe right to go back. Use one finger on the paper. The outer 10% on each side accepts taps (48–96 CSS pixels). Vertical swipes scroll. When zoomed in, drag to pan in either direction. Page gestures are disabled while editing or using annotation tools. Use the footer menu to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes recent ink or a highlight without attached notes. Tap near the center in Pan to show or hide the tools.
 4. New downloads get a PDFN notebook automatically. Existing downloads convert on opening. Keep exported backups because uninstalling or clearing app storage removes the library and edits. Large papers can exceed device memory. The download cap is 100 MB. The reader uses WebView ink without native Boox pen acceleration.
@@ -80,7 +80,28 @@ Open the sliders at the top right to set your display name, note format and tran
 
 The selected service receives prompts, relevant excerpts and conversation context for AI requests. Ink transcription sends an image and requires a vision model. API billing is separate from ChatGPT. Use trusted endpoints. Android Keystore protects stored credentials. Re-enter secrets when changing endpoints.
 
-Choose **SearXNG** with a trusted HTTPS instance that enables JSON search, or enter a **Tavily** API key. Save settings. Use **Web search** from the briefing or chat to search and save articles or add them to the conversation. Search queries go to the selected search service. Paste a direct HTTPS URL without a search provider to fetch static HTML or a PDF up to 25 MB. Use the final URL since redirects are blocked. Login walls and JavaScript-only pages may prevent extraction. arXiv search remains separate.
+### Search sources
+
+[Android 16 test](https://github.com/erifsx/boox-research/actions/runs/49351696078) · [Source settings](docs/search/tablet/providers.png) · [Live results](docs/search/tablet/results.png) · [Patents and discussions](docs/search/tablet/lower.png) · [In chat](docs/search/tablet/chat-search.png)
+
+The emulator upgraded from 0.23, retained the selected sources after a force-stop and returned live matches from arXiv, Hacker News and Google Patents. Generic web search used a test response in the browser suite.
+
+Open **Settings → Search**, check any combination of sources and save. Only arXiv is selected initially. Open **Search sources** on the briefing or inside either chat to override those choices for a search. The defaults stay saved. A search sends the query to each checked service. The arXiv briefing and dedicated related-paper search remain specific to arXiv.
+
+| Source | Results and setup |
+|---|---|
+| arXiv | Search papers by keyword or identifier. Read the PDF or attach it to chat. |
+| Hacker News | Search stories through Algolia. Read the discussion or the linked HTTPS article when available. |
+| Google Patents | Search publications and import the patent page or available PDF. This uses the Google Patents website’s undocumented search endpoint, which may change or rate-limit requests. |
+| Web | Choose **SearXNG** with a trusted HTTPS instance that enables JSON search, or enter a **Tavily** API key. API charges may apply. |
+
+Expand a group to see additional matches. A slow or unavailable source does not block the other groups. Paste a direct HTTPS URL to import a static HTML page or PDF up to 25 MB without sending it to search engines. Use the final URL since redirects are blocked. Login walls and JavaScript-only pages may prevent extraction.
+
+| Defaults | Results | Chat |
+|---|---|---|
+| ![Search settings](docs/search/Providers.png) | ![Grouped search](docs/search/Search.png) | ![Chat search](docs/search/SearchChat.png) |
+
+These Chromium renders use example data and a simulated AI response. Run `python3 test_search.py /path/to/folder/with/sample.html /tmp/search-output` to test selection, overrides, partial failures and chat attachments. An optional third argument points to a directory of captured responses named `arxiv` (Atom), `patents` and `hn` (JSON).
 
 ## Import from a server
 
@@ -154,7 +175,7 @@ Pause for three seconds after lifting the pen. Each new stroke restarts the wait
 
 Use **Notebook → Export** to choose the exact original, editable PDFN or a rendered PDF. **Force visible notes in PDFN** is on by default. Turn it off to leave ordinary viewer pages unmarked while keeping notes embedded. **Library → Import file** opens an independent editable copy. Notes by another author have a **Reply** action which inserts a separate note at the same point. Author names are self-reported. Sync imports separate copies. It does not merge annotations.
 
-[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.23/pdfn-cli.zip) · [Format and command reference](PDFN.md)
+[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.24/pdfn-cli.zip) · [Format and command reference](PDFN.md)
 
 | Growing writing area | Inline | Alongside | Two authors |
 |---|---|---|---|
@@ -184,9 +205,9 @@ The system browser returns to a temporary loopback listener on this tablet. Foli
 
 ## Conversational search
 
-Tap **Find papers** on the briefing to open a research chat from the right edge. Ask for papers on a topic and narrow the search with follow-ups. In **Paper chat**, try “Find replication studies that question this paper’s conclusions.” The model can use the current paper and conversation to choose search terms. These terms go to arXiv. Search and ranking can use two model requests under your plan.
+Tap **Find papers** on the briefing to open a research chat from the right edge. Ask for papers on a topic and narrow the search with follow-ups. In **Paper chat**, try “Find replication studies that question this paper’s conclusions.” The model can use the current paper and conversation to choose search terms. Searches use your saved defaults. Ask for a specific enabled source to narrow the request, for example “Find Google Patents and Hacker News discussions about solar cells.” Selected services receive search terms derived from the conversation. Search and ranking can use two model requests under your plan.
 
-Folio Ink checks suggestions against returned arXiv records. Ranking uses abstract excerpts, so review evidence before concluding that papers disagree. Tap **Add to chat** to download a suggested PDF, attach it for future questions and keep it in your library. **Read paper** opens that paper in its own reader.
+For papers, Folio Ink checks suggestions against returned arXiv records. Ranking uses abstract excerpts, so review evidence before concluding that papers disagree. Tap **Add to chat** to download a suggested PDF, attach it for future questions and keep it in your library. **Read paper** opens that paper in its own reader.
 
 Each paper and the main page have separate chat histories. Closing the drawer keeps your active conversation. **New chat** starts with no attached papers and keeps the previous thread in **History**. Select an older conversation to resume it with its attachments. Existing v0.5 threads are available as the first chats. History is local to this app installation.
 

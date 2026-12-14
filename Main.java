@@ -113,7 +113,7 @@ public class Main extends Activity {
         if(!url.getProtocol().equals("https") || url.getUserInfo()!=null)throw new IOException("Use an HTTPS address");
         HttpURLConnection c=(HttpURLConnection)url.openConnection();
         try {
-            c.setRequestProperty("User-Agent","FolioInk/0.23 (personal arXiv reader)");
+            c.setRequestProperty("User-Agent","FolioInk/0.24 (personal arXiv reader)");
             c.setConnectTimeout(20000);
             c.setReadTimeout(60000);
             int status=c.getResponseCode();
@@ -267,6 +267,7 @@ public class Main extends Activity {
                     else if(op.equals("pdf"))result=download(data);
                     else if(op.equals("chunk"))result=writeChunk(data);
                     else if(op.equals("offlineInk"))result=OfflineInk.read(getAssets(),data);
+                    else if(op.equals("hnSearch")||op.equals("patentSearch"))result=Services.publicSearch(op,data);
                     else if(op.equals("webSearch"))result=Services.search(plan.config(),data);
                     else if(op.equals("remoteList"))result=new Remote(plan.config(),new JSONObject(data),null).run();
                     else if(op.equals("remoteGet")||op.equals("article"))result=transfer(op,data);

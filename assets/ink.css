@@ -369,3 +369,13 @@ dialog:has(#lightSheet)::backdrop{background:transparent}
 .ruling [value=dotted]+span:after{border-bottom:2px dotted}
 .ruling input:checked+span{background:#e1eee9;color:var(--green);border-color:currentColor;box-shadow:inset 0 0 0 1px;font-weight:bold}
 .ruling input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.searchChoices{display:flex;flex-wrap:wrap;gap:8px 18px;margin:10px 0 18px}
+.searchChoices label{min-height:46px;margin:0;gap:8px;cursor:pointer;font-weight:600}
+#webResults>details{border-top:1px solid var(--line);margin:10px 0}
+#webResults>details>summary{color:var(--green);font-weight:bold;padding:14px 0;cursor:pointer}
+#webResults article{padding:12px 0 18px;border:0;border-bottom:1px solid #d5ded9}
+#webResults .meta{margin:5px 0}
+#webResults .actions{flex-wrap:wrap}
+#webQuery{min-width:0;margin:0}
+@media(max-width:600px){.searchChoices{display:grid;grid-template-columns:1fr 1fr;gap:4px}.searchChoices label{font-size:15px}}
+#webResults details details>summary{padding:12px 0;cursor:pointer;color:var(--green)}

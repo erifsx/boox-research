@@ -56,7 +56,9 @@ with sync_playwright() as pw:
 
     click('Save settings')
     assert p.evaluate("cfg.s3Style==='virtual' && cfg.s3Region==='nyc3'")
-    click('Web search')
+    click('Search sources')
+    p.locator('[name=querySources][value=arxiv]').uncheck()
+    p.locator('[name=querySources][value=web]').check()
     p.locator('#webQuery').fill('attention')
     click('Search')
     click('Save and read')

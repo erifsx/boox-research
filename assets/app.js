@@ -1,3 +1,4 @@
+import {providers,lookup} from './search.js'
 import {append,checkpoint} from './ink-recognition.js'
 import {reflow} from './notebook.js'
 import {appearance} from './documents.mjs'
@@ -63,7 +64,7 @@ async function settings(section='Profile'){
      (s3?password('s3Token','Session token (optional)'):'')+
      (key==='sftp'?field('sftpPin','Trusted server public key','ssh-ed25519 AAAA…')+'<p>Use the key type and base64 value supplied by the server administrator.</p>':'')+'</details>'
  }).join('')
- dialog('Settings','<div id="preferences"><nav>'+['Profile','AI','Web','Sync'].map(t=>button('prefTab',t,'',t===section?'active':'',t)).join('')+'</nav>'+
+ dialog('Settings','<div id="preferences"><nav>'+['Profile','AI','Search','Sync'].map(t=>button('prefTab',t,'',t===section?'active':'',t)).join('')+'</nav>'+
  group('Profile','<h3>Note author</h3>'+field('noteAuthor','Display name','Your name','text',author())+
  noteInputPreference())+
  group('AI','<h3>AI provider</h3>'+select('provider','Use for chat, summaries and transcription',{plan:'ChatGPT subscription',claude:'Claude API',open:'OpenAI-compatible API'})+
@@ -71,8 +72,8 @@ async function settings(section='Profile'){
  '<div data-provider="plan"><section id="account"></section></div>'+
  '<div data-provider="claude">'+field('claudeModel','Model ID','Model ID from Anthropic Console')+password('claudeKey','Claude API key')+'</div>'+
  '<div data-provider="open">'+field('openHost','HTTPS base URL','https://api.openai.com/v1')+field('openModel','Model ID','Enter the server’s model ID')+password('openKey','API key')+'<p>Use a trusted base URL. Folio Ink appends /chat/completions.</p></div>')+
- group('Web','<h3>Article search</h3>'+select('engine','Search engine',{searx:'SearXNG',tavily:'Tavily'})+
- '<p>Web queries go to this service. arXiv search remains available separately.</p>'+
+ group('Search','<h3>Search sources</h3><p>Choose one or more defaults for search and chat. Each selected service receives your search terms. The briefing and related papers use arXiv.</p>'+
+ sourceChecks('defaultSources')+'<h3>Web search</h3>'+select('engine','Web engine',{searx:'SearXNG',tavily:'Tavily'})+
  '<div data-engine="searx">'+field('searxHost','SearXNG base URL','https://search.example.org')+'<p>Choose a trusted instance with JSON results enabled.</p></div>'+
  '<div data-engine="tavily">'+password('tavilyKey','Tavily API key')+'</div>')+
  group('Sync','<h3>Document sources</h3><p>Save a connection, then use Sync in Library. New versions are imported as separate copies. No uploads or deletions.</p>'+sync)+
@@ -95,7 +96,7 @@ function showSection(section){
 async function saveConfig(){
  const values={}
  for(const el of $('preferences').querySelectorAll('input,select')){
-   if(el.name==='ruling'||['noteAuthor','localInk','textOnlyNotes'].includes(el.id)||el.closest('#account'))continue
+   if(el.name==='defaultSources'||el.name==='ruling'||['noteAuthor','localInk','textOnlyNotes'].includes(el.id)||el.closest('#account'))continue
    values[el.id]=el.type==='checkbox'?el.checked:el.type==='password'?el.value:el.value.trim()
  }
  try{
@@ -103,7 +104,12 @@ async function saveConfig(){
    if(values.s3Style==='path')delete values.s3Style
    if(values.provider==='open'&&(!values.openHost||!values.openModel))throw Error('Enter a base URL and model in AI.')
    if(values.provider==='claude'&&(!values.claudeModel||values.claudeKeyClear||(!values.claudeKey&&!$('claudeKeyClear'))))throw Error('Enter the Claude key and model in AI.')
+   const selected=checkedSources('defaultSources')
+   if(!selected.length)throw Error('Choose at least one source in Search.')
+   if(selected.includes('web')&&(values.engine==='tavily'?(values.tavilyKeyClear||!values.tavilyKey&&!$('tavilyKeyClear')):!values.searxHost))throw Error('Set up your web engine in Search or uncheck Web.')
+   values.searchDefaults=selected
    await request('configure',JSON.stringify(values))
+   searchDefaults=selected
    put('pdfnAuthor',$('noteAuthor').value.trim().slice(0,64))
    saveNoteInput()
    panel.close();toast('Settings saved')
@@ -115,40 +121,89 @@ async function transferred(op,value){
  if(!response.ok)throw Error('Transfer interrupted')
  return new Uint8Array(await response.arrayBuffer())
 }
+let searchDefaults=['arxiv']
+function sourceChecks(name){
+ return '<div class="searchChoices">'+Object.entries(providers).map(([id,label])=>
+   '<label class="opt"><input type="checkbox" name="'+name+'" value="'+id+'" '+(searchDefaults.includes(id)?'checked':'')+'>'+label+'</label>').join('')+'</div>'
+}
+const checkedSources=name=>[...document.querySelectorAll('input[name="'+name+'"]:checked')].map(el=>el.value)
 function webDialog(){
- picker.innerHTML='<div class="row between"><h2>Search articles</h2>'+button('dismiss','Done')+'</div>'+
- '<p class="meta">Search the web with SearXNG or Tavily. Choose your service in Settings → Web.</p>'+
- '<div class="row"><input id="webQuery" aria-label="Search the web" maxlength="180" placeholder="Topic or https:// article URL">'+button('webGo','Search','search','solid')+'</div><div id="webResults"></div>'
+ picker.innerHTML='<div class="row between"><h2>Search sources</h2>'+button('dismiss','Done')+'</div>'+
+ '<div class="row"><input id="webQuery" aria-label="Search keywords or URL" maxlength="180" placeholder="Keywords, arXiv ID or article URL">'+button('webGo','Search','search','solid')+'</div>'+
+ sourceChecks('querySources')+'<p class="meta">Select one or more for this search. Set defaults in Settings → Search.</p><div id="webResults" aria-live="polite"></div>'
  picker.showModal()
  $('webQuery').onkeydown=e=>{if(e.key==='Enter')$('webGoButton')?.click()}
  picker.querySelector('[data-a=webGo]').id='webGoButton'
  $('webQuery').focus()
 }
-let webItems=[]
-async function webSearch(){
- const area=$('webResults'),q=$('webQuery').value.trim()
- if(!q)return
- area.textContent='Searching…'
- try{
-   const items=q.startsWith('https://')?[{title:new URL(q).hostname,url:q,snippet:''}]:JSON.parse(await request('webSearch',q))
-   if(!area.isConnected)return
-   webItems=items
-   area.innerHTML=items.map((item,i)=>'<article><h3>'+esc(item.title)+'</h3><div class="meta">'+esc(item.url)+'</div><p>'+esc(item.snippet)+'</p>'+
-     button('webRead',$('log')?'Add to chat':'Save and read','book','',String(i))+'</article>').join('')||'No HTTPS results.'
- }catch(e){area.textContent=e.message}
+let webItems=[],webRun=0
+function searchCard(item,i,action,inChat){
+ const add=inChat?'Add to chat':'Save and read'
+ return '<article><h3>'+esc(item.title)+'</h3><div class="meta">'+esc(item.meta)+'</div>'+
+ (item.snippet?'<p>'+esc(item.snippet)+'</p>':'')+'<div class="actions">'+
+ button(action,item.source==='hn'?(inChat?'Add discussion':'Read discussion'):add,'book','',i)+
+ (item.article?button(action,inChat?'Add article':'Read article','','flat',i+':article'):'')+
+ (item.pdf?button(action,inChat?'Add PDF':'Read PDF','','flat',i+':pdf'):'')+'</div></article>'
 }
-async function webRead(b,index){
- const item=webItems[index],inChat=!!$('log')
+async function webSearch(){
+ const area=$('webResults'),q=$('webQuery').value.trim(),run=++webRun
+ if(!q){$('webQuery').focus();return}
+ const direct=/^https:\/\//i.test(q)
+ const selected=direct?['url']:checkedSources('querySources')
+ if(!selected.length){area.textContent='Select at least one source.';return}
+ $('webQuery').blur()
+ webItems=[]
+ area.replaceChildren()
+ const inChat=panel.open&&!!$('log')
+ await Promise.all(selected.map(async source=>{
+   const group=document.createElement('details')
+   group.open=true
+   const summary=document.createElement('summary')
+   const name=providers[source]||'Article'
+   summary.textContent=name+' · Searching…'
+   group.append(summary);area.append(group)
+   try{
+     const items=direct?[{title:new URL(q).hostname,url:q,meta:q}]:await lookup(source,q,request,parse)
+     if(!group.isConnected||!picker.open||run!==webRun)return
+     summary.textContent=name+' · '+(items.length||'No results')
+     const cards=items.map(item=>searchCard(item,String(webItems.push(item)-1),'webRead',inChat))
+     if(cards.length)group.insertAdjacentHTML('beforeend',cards.shift())
+     if(cards.length)group.insertAdjacentHTML('beforeend','<details><summary>Show '+cards.length+' more from '+name+'</summary>'+cards.join('')+'</details>')
+   }catch(e){
+     summary.textContent=name+' · Unavailable'
+     const note=document.createElement('p')
+     note.textContent=source==='web'?e.message:'Could not load results. Try again later.'
+     group.append(note)
+   }
+ }))
+}
+async function webRead(b,item,variant){
+ const inChat=panel.open&&!!$('log'),key=$('log')?.dataset.key
+ if(!item||attachmentBusy||opening)return
+ if(item.paper){
+   if(inChat)await attach(item.paper.id,b,item.paper)
+   else{picker.close();await openPaper(item.paper,true)}
+   return
+ }
+ const url=variant?item[variant]:item.url
+ const title=item.title+(item.source==='hn'&&!variant?' · HN discussion':'')
+ const original=b.textContent
  b.disabled=true;b.textContent='Importing…'
  try{
-   const bytes=await transferred('article',item.url)
-   const pdf=String.fromCharCode(...bytes.slice(0,5))==='%PDF-'
-   const {paper}=await importNotebook(request,{name:item.title+(pdf?'.pdf':'.html'),bytes,url:item.url,title:item.title})
-   library[paper.id]=paper;put('library',library)
-   if(!b.isConnected||!picker.open)return
-   if(inChat){b.disabled=false;await attach(paper.id,b,paper)}
-   else{picker.close();tab='Library';filter='';home();await openPaper(paper,true)}
- }catch(e){b.textContent='Retry';b.disabled=false;b.after(document.createTextNode(' '+e.message))}
+   let paper=Object.values(library).find(p=>p.url===url&&p.id.startsWith('pdfn-'))
+   if(!paper){
+     const bytes=await transferred('article',url)
+     const pdf=String.fromCharCode(...bytes.slice(0,5))==='%PDF-'
+     paper=(await importNotebook(request,{name:title+(pdf?'.pdf':'.html'),bytes,url,title})).paper
+     library[paper.id]=paper;put('library',library)
+   }
+   if(!b.isConnected||!b.closest('dialog')?.open||key!==$('log')?.dataset.key)return
+   if(inChat){
+     b.disabled=false;b.textContent=original
+     if(sources(key).includes(paper.id)){b.textContent='Added ✓';return}
+     await attach(paper.id,b,paper)
+   }else{picker.close();tab='Library';filter='';home();await openPaper(paper,true)}
+ }catch(e){b.textContent=original;b.disabled=false;b.after(document.createTextNode(' '+e.message))}
 }
 async function syncMenu(){
  const cfg=await config()
@@ -208,7 +263,7 @@ function home(){
  app.innerHTML=`<header><div class="brand">${logo} Folio Ink</div><div class="tabs">${['Briefing','Library'].map((t,i)=>button('tab',t,i?'save':'home',t===tab?'chosen':'',t)).join('')}</div><button class="flat" aria-label="Settings" data-a="settings">${icon('settings')}</button></header>
  <div class="hero row"><div><div class="kicker">${lib?'Saved on this device':feed?'arXiv · '+date(feed.time):'arXiv · Sample edition'}</div><h1>${lib?'My library':'Research briefing'}</h1></div>${lib?'<div class="actions">'+button('syncMenu','Sync','sync','flat')+button('importFile','Import file','plus')+'</div>':button('refresh',busy?'Refreshing…':'Refresh','sync','solid')}</div>
  ${lib&&list.length?'<div class="librarySearch">'+icon('search')+'<input type="search" id="librarySearch" aria-label="Search library" placeholder="Search by title, author or arXiv ID"></div>':''}
- <nav>${['',...list].map(t=>button('filter',t||'All topics','',t===filter?'active':'',t)).join('')}${lib?'':button('topics','Topics','plus','flat')+button('web','Web search','search','flat')}</nav>
+ <nav>${['',...list].map(t=>button('filter',t||'All topics','',t===filter?'active':'',t)).join('')}${lib?'':button('topics','Topics','plus','flat')+button('web','Search sources','search','flat')}</nav>
  ${lib?'':`<section class="brief">${art}<div class="kicker">${icon('spark')} &nbsp; ${(feed?.brief||(!feed&&get('sampleAnswer','')))?'Saved summary':feed?'At a glance':'From the archive'}</div><p>${esc(brief)}</p><div class="actions">${button('discover','Find papers','spark','solid')}${button('brief','Summarize with AI')}</div></section>`}
  <div class="row between"><h2>${lib?'Documents':feed?'Latest papers':'Featured papers'}</h2><span class="meta" id="resultCount" aria-live="polite">${papers.length} ${lib?(papers.length===1?'item':'items'):(papers.length===1?'paper':'papers')}</span></div>
  <section class="list">${papers.map(p=>paperRow(p,lib)).join('')||'<p>Nothing here yet. Save a paper from your briefing or choose another topic.</p>'}</section>`
@@ -473,14 +528,15 @@ function applyRemoval(value){
  else chat()
 }
 function recommendations(turn,index,key){
- if(!turn.results)return ''
+ const links=(turn.links||[]).map((item,n)=>'<div class="kicker">'+esc(providers[item.source])+'</div>'+searchCard(item,index+'/'+n,'chatRead',true)).join('')
+ if(!turn.results)return links
  return '<div class="recommendations">'+turn.results.map((p,n)=>{
    const ref=index+'/'+n, added=sources(key).includes(p.id)
    return '<article><div class="kicker">arXiv · '+esc(p.id)+'</div><h3>'+esc(p.title)+'</h3><div class="meta">'+esc(p.authors)+' · '+date(p.date)+'</div>'+
     (p.reason?'<p>'+esc(p.reason)+'</p>':'')+'<details><summary>Abstract</summary>'+esc(p.summary)+'</details><div class="actions">'+
     '<button class="solid" data-a="include" data-id="'+esc(p.id)+'" data-v="'+ref+'" '+(added?'disabled':'')+'>'+(added?'Added ✓':'+ Add to chat')+'</button>'+
     button('openresult','Read paper','','flat',ref)+'</div></article>'
- }).join('')+'</div>'
+ }).join('')+'</div>'+links
 }
 function initialChat(){
  const hints=current?['Explain this page in plain language.','Find related papers.','Find papers that challenge this paper’s main claim.']:
@@ -513,11 +569,11 @@ function transcript(key){
 }
 function chat(){
  const key=sessions().active
- dialog(current?'Paper chat':'Research chat','<div class="paperTitle">'+(current?esc(current.title)+' · PDF page '+page:'Search arXiv and compare papers')+'</div>'+
+ dialog(current?'Paper chat':'Research chat','<div class="paperTitle">'+(current?esc(current.title)+' · PDF page '+page:'Search '+searchDefaults.map(id=>providers[id]).join(' · '))+'</div>'+
  '<div class="threadBar">'+button('newthread','New chat','plus','flat')+button('history','History','','flat')+'</div>'+
  '<div id="log" role="log" data-key="'+esc(key)+'"></div>'+
  '<section id="account"></section>'+
- '<div id="addrow">'+button('at','@ Mention','','flat')+button('web','Web search','search','flat')+button('browse',current?'Find related papers':'Browse arXiv','plus','flat')+'</div><div id="sources"></div><div id="mentions" hidden></div>'+
+ '<div id="addrow">'+button('at','@ Mention','','flat')+button('web','Search sources','search','flat')+button('browse',current?'Find related papers':'Browse arXiv','plus','flat')+'</div><div id="sources"></div><div id="mentions" hidden></div>'+
  '<div class="compose"><textarea aria-label="Question" maxlength="4000" id="question" rows="2" placeholder="Ask a question or type @ to add a paper…">'+esc(get(key+':draft',''))+'</textarea><button class="solid" id="send" data-a="send" disabled>Send</button></div>'+
  '<div class="between row meta"><span>Questions and excerpts go to your AI provider. Chats save locally.</span><button class="flat" id="clear" data-a="clear">Delete chat</button></div>')
  sourceBar()
@@ -556,9 +612,10 @@ async function sendChat(retry){
    const extras=await extraContext(turn.ids,turns)
    const input=paper?await paperMessages(pdf,paper,turns,extras):discoveryMessages(turns,extras,topics)
    const generate=messages=>request('generate',JSON.stringify({client,model,input:messages}))
+   const idLookup=(id,q)=>lookup(id,q,request,parse)
    const search=async terms=>parse(await request('related',terms))
    const progress=msg=>{progressText.set(key,msg);transcript(key)}
-   Object.assign(turn,await respond({input,turns,paper,generate,search,progress}))
+   Object.assign(turn,await respond({input,turns,paper,generate,search,progress,enabled:searchDefaults,lookup:idLookup}))
  }catch(e){turn.error=e.message}
  finally{
    progressText.delete(key)
@@ -1321,7 +1378,12 @@ document.addEventListener('click',async e=>{
  case 'saveConfig':await saveConfig();break
  case 'web':webDialog();break
  case 'webGo':await webSearch();break
- case 'webRead':await webRead(b,Number(v));break
+ case 'webRead':{
+ const [i,variant]=v.split(':')
+ await webRead(b,webItems[i],variant);break}
+ case 'chatRead':{
+ const [ref,variant]=v.split(':'),[i,j]=ref.split('/')
+ await webRead(b,get($('log').dataset.key,[])[i].links[j],variant);break}
  case 'syncMenu':await syncMenu();break
  case 'syncSetup':await settings('Sync');break
  case 'syncRun':await syncRun(v);break
@@ -1492,4 +1554,12 @@ document.addEventListener('click',async e=>{
  }
  }catch(err){toast(err.message)}
 })
+// Read the committed Android settings before showing search actions.
+try{
+ const saved=(await config()).searchDefaults
+ if(Array.isArray(saved)){
+   const valid=Object.keys(providers).filter(id=>saved.includes(id))
+   if(valid.length)searchDefaults=valid
+ }
+}catch{} // Offline reader remains available if settings cannot be read.
 home()
