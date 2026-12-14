@@ -60,8 +60,12 @@ def html():
 def article():
     launch()
     tap('Web search',15)
+    time.sleep(1.5)
     d(className='android.widget.EditText').click()
+    time.sleep(1.5)
     adb('shell','input','text','https://example.org/')
+    find('https://example.org/')
+    time.sleep(1)
     tap('Search')
     tap('Save and read')
     find('Paper chat',22)
