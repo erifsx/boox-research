@@ -137,9 +137,9 @@ with sync_playwright() as pw:
         }''')
         field=p.locator('#transcript')
         draw([(32,20),(38,42)])
-        p.wait_for_timeout(1500)
+        p.wait_for_timeout(600)
         draw([(50,32),(72,35)])
-        p.wait_for_timeout(1800)
+        p.wait_for_timeout(600)
         assert p.evaluate('calls.length')==0
         p.wait_for_function("()=>calls.length===1")
         assert field.input_value()=='new'
@@ -164,7 +164,7 @@ with sync_playwright() as pw:
         assert field.input_value()=='Correction while waiting. local local'
         calls=p.evaluate('calls')
         assert [x['op'] for x in calls]==['generate']*3+['offlineInk','generate','offlineInk'],calls
-        assert all(x['delay']>=2999 for x in calls),calls
+        assert all(999 <= x['delay'] < 1800 for x in calls),calls
         print('Timer reset, Done, incremental recognition, late correction, signed-out and failed-provider fallback passed',calls)
         browser.close()
         sys.exit(0)

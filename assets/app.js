@@ -658,7 +658,7 @@ function noteInputPreference(){
  return '<label class="opt"><input type="checkbox" id="textOnlyNotes" '+(textOnly()?'checked':'')+'>Text-only notes</label>'+
  '<fieldset class="ruling"><legend>Handwriting guides</legend><div>'+choices+'</div></fieldset>'+
  '<label class="opt"><input type="checkbox" id="localInk" '+(get('localInk',false)?'checked':'')+'>Keep handwriting on this device</label>'+
- '<p>After a 3-second pause, new ink goes to your connected AI provider for transcription. With this setting on or no provider available, the reader uses offline English recognition.</p>'
+ '<p>After a 1-second pause, new ink goes to your connected AI provider for transcription. With this setting on or no provider available, the reader uses offline English recognition.</p>'
 }
 function saveNoteInput(){
  put('inkRuling',panel.querySelector('input[name=ruling]:checked').value)
@@ -1111,7 +1111,7 @@ function scheduleInk(n){
    }catch(e){
      if(valid()&&current?.id===id)toast('Ink saved. Transcription unavailable.')
    }finally{if(valid())inkJobs.delete(key)}
- },3000)
+ },1000)
 }
 async function finishInk(){
  const n=noteAt(editor)

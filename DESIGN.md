@@ -1,3 +1,7 @@
+# Handwriting timing · 0.25
+
+Recognition starts one second after pen-up for both connected and offline providers. The pad can still advance after two seconds near its lower edge. Both timers run from the same lift. Starting another stroke cancels the waits. One second follows the Google and Microsoft samples linked below. It may increase provider usage for writers who pause between words.
+
 # Search sources · 0.24
 
 The briefing and chat use the same picker. Checkboxes show that several sources can run together. Save defaults once under Search. Changes inside the picker apply to that session. Each service owns a collapsible group and reports its own loading, empty or error state. The first result stays visible so a long list from one index does not push every other source out of reach.
@@ -6,18 +10,18 @@ Hacker News distinguishes the discussion from the linked article. Google Patents
 
 # Handwriting guides and timing · 0.23
 
-**Recommendation for this build** — Expand immediately, move the page after two seconds of inactivity near its lower edge, then start recognition at three seconds. These timings are starting points for BOOX testing. The sources below do not establish an optimal e-ink scroll delay.
+**Original 0.23 timing** — Expand immediately, move the page after two seconds of inactivity near its lower edge, then start recognition at three seconds. These timings are starting points for BOOX testing. The sources below do not establish an optimal e-ink scroll delay.
 
 - [Lifts and stops in proficient and dysgraphic handwriting](https://doi.org/10.1016/j.humov.2013.11.005) separates pen lifts from motionless contact. The experiment involved a single word and found shorter lifts for adults. Folio waits for pen-up so a writer can pause mid-stroke without moving the page.
 - [In a split second](https://doi.org/10.3389/fpsyg.2022.1052264) reports an average pause of about 400 ms in a school handwriting task and cautions that the conventional two-second research threshold has limited empirical support. That population and task differ from adult note-taking.
 - [Goodnotes Auto-Advance](https://support.goodnotes.com/hc/en-us/articles/7353756826383-Write-with-the-Zoom-Window) uses position and continued writing in a designated zone. Folio uses proximity to the visible bottom and a cancellable pause. It moves in one step to reduce refreshes and leaves the last line visible.
-- [Google ML Kit](https://github.com/googlesamples/mlkit/blob/master/android/digitalink/app/src/main/java/com/google/mlkit/samples/vision/digitalink/recognition/StrokeManager.java) and [Microsoft's ink recognition example](https://learn.microsoft.com/en-us/windows/apps/design/input/convert-ink-to-text) both illustrate one-second timers. Folio gives writers three seconds to finish words and group strokes before a potentially billable request. The scroll and transcription timers run independently from the same lift. Resuming writing resets both.
+- [Google ML Kit](https://github.com/googlesamples/mlkit/blob/master/android/digitalink/app/src/main/java/com/google/mlkit/samples/vision/digitalink/recognition/StrokeManager.java) and [Microsoft's ink recognition example](https://learn.microsoft.com/en-us/windows/apps/design/input/convert-ink-to-text) both illustrate one-second timers. Version 0.23 gave writers three seconds to finish words and group strokes before a potentially billable request. The scroll and transcription timers run independently from the same lift. Resuming writing resets both.
 
 Run `python3 test_pdfn.py /path/to/1706.03762.pdf /tmp/guides --guides` for guide styles, growth and cancellation. Use `--timing` for the separate recognition checks. On the physical tablet, check for accidental page movements between words and whether the next line remains comfortable to reach.
 
 # Handwriting review · 0.22
 
-A three-second pause starts recognition automatically. Closing the pad leaves the timer running. The transcript updates in place so the page and pen position stay stable. Manual corrections take priority over pending results. The profile and notebook both offer local recognition for readers who want to keep ink on the device.
+In 0.22, a three-second pause started recognition automatically. Closing the pad leaves the timer running. The transcript updates in place so the page and pen position stay stable. Manual corrections take priority over pending results. The profile and notebook both offer local recognition for readers who want to keep ink on the device.
 
 # Note input review · 0.21
 
