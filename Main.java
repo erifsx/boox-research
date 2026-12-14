@@ -113,7 +113,7 @@ public class Main extends Activity {
         if(!url.getProtocol().equals("https") || url.getUserInfo()!=null)throw new IOException("Use an HTTPS address");
         HttpURLConnection c=(HttpURLConnection)url.openConnection();
         try {
-            c.setRequestProperty("User-Agent","FolioInk/0.25 (personal arXiv reader)");
+            c.setRequestProperty("User-Agent","FolioInk/0.26 (personal arXiv reader)");
             c.setConnectTimeout(20000);
             c.setReadTimeout(60000);
             int status=c.getResponseCode();
@@ -263,6 +263,8 @@ public class Main extends Activity {
             queue.execute(()->{
                 try{
                     String result;
+                    if(op.equals("search")||op.equals("related")||op.endsWith("Search"))
+                        Services.checkSearch(plan.config(),op);
                     if(op.equals("search")||op.equals("related"))result=search(data,op.equals("related"));
                     else if(op.equals("pdf"))result=download(data);
                     else if(op.equals("chunk"))result=writeChunk(data);

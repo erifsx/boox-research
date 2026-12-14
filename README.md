@@ -1,10 +1,10 @@
-# Folio Ink 0.25
+# Folio Ink 0.26
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
 
 [Design audit and before-and-after comparison](DESIGN.md)
 
-**Updating from 0.18 through 0.24** — Install the APK over Folio Reader to keep your library.
+**Updating from 0.18 through 0.25** — Install the APK over Folio Reader to keep your library.
 
 **Moving from 0.17** — This build installs alongside Folio Ink as **Folio Reader** (`io.erifsx.folioink.reader`). The previous signing key was lost in a workspace reset. Keep your old app installed. Use Export → Export PDFN there and Library → Import file here for each notebook. Check the imported notes before removing any old files. Chat histories and settings stay in the old app. Sign in again in the new one.
 
@@ -59,7 +59,7 @@ Earlier portrait renders of the bundled interface in Chromium at 1860 × 2480. T
 
 ## Try it
 
-1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.25/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `f3efcb7098b52d437dd37ac26a6600dd75b1fcb98d0451445060f49e12277785`.
+1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.26/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `bcfed100722e417c121a6ccda101cfb2b05e9a17d9157250060f9d790848fdad`.
 2. The sample edition starts with three older papers. Tap Refresh to fetch up to 40 newest submissions across the selected topics. Tap + Topics to replace the AI, language and machine learning categories with your categories or search phrases. Topics are combined with OR. Filters apply within this batch. arXiv updates on its own publication schedule.
 3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. At **Fit width** in **Pan**, tap the right edge or swipe left to advance. Tap the left edge or swipe right to go back. Use one finger on the paper. The outer 10% on each side accepts taps (48–96 CSS pixels). Vertical swipes scroll. When zoomed in, drag to pan in either direction. Page gestures are disabled while editing or using annotation tools. Use the footer menu to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes recent ink or a highlight without attached notes. Tap near the center in Pan to show or hide the tools.
 4. New downloads get a PDFN notebook automatically. Existing downloads convert on opening. Keep exported backups because uninstalling or clearing app storage removes the library and edits. Large papers can exceed device memory. The download cap is 100 MB. The reader uses WebView ink without native Boox pen acceleration.
@@ -82,11 +82,18 @@ The selected service receives prompts, relevant excerpts and conversation contex
 
 ### Search sources
 
-[Android 16 test](https://github.com/erifsx/boox-research/actions/runs/49351696078) · [Source settings](docs/search/tablet/providers.png) · [Live results](docs/search/tablet/results.png) · [Patents and discussions](docs/search/tablet/lower.png) · [In chat](docs/search/tablet/chat-search.png)
+Open **Settings → Search** and save after changing either control.
+
+- **Enabled** makes a source available. Switch it off to stop new searches and hide it from the picker. Switching it back on restores its previous default choice. Web keeps its selected engine, SearXNG address and saved Tavily key. Only **Remove saved Tavily API key** clears the key.
+- **Default** preselects an enabled source for search and chat. Only arXiv is selected initially. Use **Search sources** from the briefing or chat to change the selection for one search. Each checked service receives your search terms.
+
+You can turn off all four sources and keep reading saved documents. Turning off arXiv also stops briefing refresh and related-paper searches. You can still open a specific paper or import a direct URL. Provider switches do not sign you out of your AI account.
+
+[Android 16 restart test](https://github.com/erifsx/boox-research/actions/runs/49368190421) · [Paused](docs/search/tablet/paused.png) · [Filtered picker](docs/search/tablet/filtered.png) · [Restored](docs/search/tablet/restored.png) · [Search after re-enabling](docs/search/tablet/searching.png)
+
+[0.24 Android 16 test](https://github.com/erifsx/boox-research/actions/runs/49351696078) · [Source settings](docs/search/tablet/providers.png) · [Live results](docs/search/tablet/results.png) · [Patents and discussions](docs/search/tablet/lower.png) · [In chat](docs/search/tablet/chat-search.png)
 
 The emulator upgraded from 0.23, retained the selected sources after a force-stop and returned live matches from arXiv, Hacker News and Google Patents. Generic web search used a test response in the browser suite.
-
-Open **Settings → Search**, check any combination of sources and save. Only arXiv is selected initially. Open **Search sources** on the briefing or inside either chat to override those choices for a search. The defaults stay saved. A search sends the query to each checked service. The arXiv briefing and dedicated related-paper search remain specific to arXiv.
 
 | Source | Results and setup |
 |---|---|
@@ -177,7 +184,7 @@ Recognition starts **one second** after lifting the pen. Each new stroke restart
 
 Use **Notebook → Export** to choose the exact original, editable PDFN or a rendered PDF. **Force visible notes in PDFN** is on by default. Turn it off to leave ordinary viewer pages unmarked while keeping notes embedded. **Library → Import file** opens an independent editable copy. Notes by another author have a **Reply** action which inserts a separate note at the same point. Author names are self-reported. Sync imports separate copies. It does not merge annotations.
 
-[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.25/pdfn-cli.zip) · [Format and command reference](PDFN.md)
+[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.26/pdfn-cli.zip) · [Format and command reference](PDFN.md)
 
 | Growing writing area | Inline | Alongside | Two authors |
 |---|---|---|---|

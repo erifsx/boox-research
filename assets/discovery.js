@@ -34,7 +34,7 @@ export async function respond({input,turns,paper,generate,search,progress,enable
  const terms=plan.search.trim().slice(0,100)
  const requested=Array.isArray(plan.sources)&&plan.sources.length?plan.sources:null
  const ids=enabled.filter(id=>!requested||requested.includes(id))
- if(!ids.length)return {answer:'That source is disabled. Select it in Settings → Search or use Search sources for a single query.'}
+ if(!ids.length)return {answer:'No matching search source is active for chat. Check Enabled and Default in Settings → Search.'}
  const other=ids.filter(id=>id!=='arxiv')
  const includePapers=ids.includes('arxiv')
  const external=Promise.all(other.map(async id=>{

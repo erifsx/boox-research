@@ -44,6 +44,49 @@ with sync_playwright() as pw:
     shot('Providers')
     click('Save settings')
     p.reload()
+    click('Settings');click('Search')
+    for key in ['arxiv','hn','patents','web']:
+        select('enabledSources',key,False)
+    assert p.locator('[name=defaultSources]:disabled:checked').count()==4
+    assert p.locator('#webSetup').is_hidden()
+    click('Save settings')
+    p.reload()
+    assert not p.locator('[data-a=refresh]').count()
+    click('Search sources')
+    assert p.locator('[name=querySources]').count()==0
+    click('Done')
+    click('Find papers')
+    p.wait_for_selector('#model')
+    assert not p.locator('[data-a=browse]').count()
+    p.evaluate('''()=>{
+       const base=Ink.request
+       window.queries=[]
+       Ink.request=(k,op,data)=>{
+         if(op==='generate')return reply(k,true,JSON.stringify({search:'solar',sources:['hn','web']}))
+         if(op.endsWith('Search')||op==='related'||op==='search')queries.push(op)
+         base(k,op,data)
+       }
+    }''')
+    p.locator('#question').fill('Find solar cells')
+    click('Send')
+    p.wait_for_selector('text=No matching search source')
+    assert p.evaluate('queries.length')==0
+    click('Close')
+    click('Settings');click('Search')
+    for key in ['arxiv','patents']:select('enabledSources',key)
+    shot('Paused')
+    click('Save settings')
+    p.reload()
+    click('Search sources')
+    assert p.locator('[name=querySources]').count()==2
+    assert not p.locator('[name=querySources][value=hn]').count()
+    click('Done')
+    click('Settings');click('Search')
+    for key in ['hn','web']:select('enabledSources',key)
+    assert p.locator('#searxHost').input_value()=='https://search.example.org'
+    click('Save settings')
+    p.reload()
+    print('Provider switches, disabled chat and arXiv refresh, default restoration and endpoint retention passed')
     click('Search sources')
     assert p.locator('[name=querySources]:checked').count()==4
     p.evaluate('''()=>{

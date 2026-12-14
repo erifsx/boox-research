@@ -111,6 +111,20 @@ final class Services {
         return answer.toString();
     }
     // Public indexes never receive a configured web engine's credentials.
+    static void checkSearch(JSONObject cfg,String op)throws IOException{
+        JSONArray enabled=cfg.optJSONArray("enabledSources");
+        if(enabled==null)return;
+        String id;
+        switch(op){
+            case "search":case "related":id="arxiv";break;
+            case "hnSearch":id="hn";break;
+            case "patentSearch":id="patents";break;
+            case "webSearch":id="web";break;
+            default:return;
+        }
+        for(int i=0;i<enabled.length();i++)if(id.equals(enabled.optString(i)))return;
+        throw new IOException("This source is off in Settings → Search.");
+    }
     static String publicSearch(String op,String query)throws Exception{
         String q=URLEncoder.encode(query,"UTF-8");
         String url;

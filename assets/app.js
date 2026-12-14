@@ -72,10 +72,10 @@ async function settings(section='Profile'){
  '<div data-provider="plan"><section id="account"></section></div>'+
  '<div data-provider="claude">'+field('claudeModel','Model ID','Model ID from Anthropic Console')+password('claudeKey','Claude API key')+'</div>'+
  '<div data-provider="open">'+field('openHost','HTTPS base URL','https://api.openai.com/v1')+field('openModel','Model ID','Enter the server’s model ID')+password('openKey','API key')+'<p>Use a trusted base URL. Folio Ink appends /chat/completions.</p></div>')+
- group('Search','<h3>Search sources</h3><p>Choose one or more defaults for search and chat. Each selected service receives your search terms. The briefing and related papers use arXiv.</p>'+
- sourceChecks('defaultSources')+'<h3>Web search</h3>'+select('engine','Web engine',{searx:'SearXNG',tavily:'Tavily'})+
+ group('Search','<h3>Search sources</h3><p>Turn a source off to pause searches and keep its settings. Default sources are preselected for search and chat.</p>'+
+ providerRows()+'<section id="webSetup"><h3>Web search</h3>'+select('engine','Web engine',{searx:'SearXNG',tavily:'Tavily'})+
  '<div data-engine="searx">'+field('searxHost','SearXNG base URL','https://search.example.org')+'<p>Choose a trusted instance with JSON results enabled.</p></div>'+
- '<div data-engine="tavily">'+password('tavilyKey','Tavily API key')+'</div>')+
+ '<div data-engine="tavily">'+password('tavilyKey','Tavily API key')+'</div></section>')+
  group('Sync','<h3>Document sources</h3><p>Save a connection, then use Sync in Library. New versions are imported as separate copies. No uploads or deletions.</p>'+sync)+
  '<div class="saveBar"><span id="configError" role="alert"></span>'+button('saveConfig','Save settings','','solid')+'</div></div>')
  for(const id of ['provider','engine']){
@@ -84,6 +84,14 @@ async function settings(section='Profile'){
     update()
   }
   update()
+ }
+ for(const toggle of panel.querySelectorAll('[name=enabledSources]')){
+   const update=()=>{
+     toggle.closest('.providerRow').querySelector('[name=defaultSources]').disabled=!toggle.checked
+     if(toggle.value==='web')$('webSetup').hidden=!toggle.checked
+   }
+   toggle.onchange=update
+   update()
  }
  showSection(section)
  await account('planStatus')
@@ -96,7 +104,7 @@ function showSection(section){
 async function saveConfig(){
  const values={}
  for(const el of $('preferences').querySelectorAll('input,select')){
-   if(el.name==='defaultSources'||el.name==='ruling'||['noteAuthor','localInk','textOnlyNotes'].includes(el.id)||el.closest('#account'))continue
+   if(el.name==='enabledSources'||el.name==='defaultSources'||el.name==='ruling'||['noteAuthor','localInk','textOnlyNotes'].includes(el.id)||el.closest('#account'))continue
    values[el.id]=el.type==='checkbox'?el.checked:el.type==='password'?el.value:el.value.trim()
  }
  try{
@@ -105,14 +113,16 @@ async function saveConfig(){
    if(values.provider==='open'&&(!values.openHost||!values.openModel))throw Error('Enter a base URL and model in AI.')
    if(values.provider==='claude'&&(!values.claudeModel||values.claudeKeyClear||(!values.claudeKey&&!$('claudeKeyClear'))))throw Error('Enter the Claude key and model in AI.')
    const selected=checkedSources('defaultSources')
-   if(!selected.length)throw Error('Choose at least one source in Search.')
-   if(selected.includes('web')&&(values.engine==='tavily'?(values.tavilyKeyClear||!values.tavilyKey&&!$('tavilyKeyClear')):!values.searxHost))throw Error('Set up your web engine in Search or uncheck Web.')
+   const enabled=checkedSources('enabledSources')
+   if(enabled.includes('web')&&selected.includes('web')&&(values.engine==='tavily'?(values.tavilyKeyClear||!values.tavilyKey&&!$('tavilyKeyClear')):!values.searxHost))throw Error('Set up your web engine in Search or uncheck Web.')
+   values.enabledSources=enabled
    values.searchDefaults=selected
    await request('configure',JSON.stringify(values))
+   enabledSources=enabled
    searchDefaults=selected
    put('pdfnAuthor',$('noteAuthor').value.trim().slice(0,64))
    saveNoteInput()
-   panel.close();toast('Settings saved')
+   panel.close();if(!current)home();toast('Settings saved')
  }catch(e){$('configError').textContent=e.message}
 }
 async function transferred(op,value){
@@ -121,16 +131,26 @@ async function transferred(op,value){
  if(!response.ok)throw Error('Transfer interrupted')
  return new Uint8Array(await response.arrayBuffer())
 }
-let searchDefaults=['arxiv']
-function sourceChecks(name){
- return '<div class="searchChoices">'+Object.entries(providers).map(([id,label])=>
-   '<label class="opt"><input type="checkbox" name="'+name+'" value="'+id+'" '+(searchDefaults.includes(id)?'checked':'')+'>'+label+'</label>').join('')+'</div>'
+let searchDefaults=['arxiv'],enabledSources=Object.keys(providers)
+const activeDefaults=()=>searchDefaults.filter(id=>enabledSources.includes(id))
+const arxivOn=()=>enabledSources.includes('arxiv')
+function providerRows(){
+ return '<div class="providerRow providerHead"><span>Source</span><span>Default</span><span>Enabled</span></div>'+
+ Object.entries(providers).map(([id,label])=>
+   '<div class="providerRow"><strong>'+label+'</strong>'+
+   '<label><input type="checkbox" name="defaultSources" aria-label="Default '+label+'" value="'+id+'" '+(searchDefaults.includes(id)?'checked':'')+'></label>'+
+   '<label class="providerSwitch"><input type="checkbox" role="switch" name="enabledSources" aria-label="Enable '+label+'" value="'+id+'" '+(enabledSources.includes(id)?'checked':'')+'><span></span></label></div>'
+ ).join('')
+}
+function sourceChecks(){
+ return '<div class="searchChoices">'+enabledSources.map(id=>
+   '<label class="opt"><input type="checkbox" name="querySources" value="'+id+'" '+(searchDefaults.includes(id)?'checked':'')+'>'+providers[id]+'</label>').join('')+'</div>'
 }
 const checkedSources=name=>[...document.querySelectorAll('input[name="'+name+'"]:checked')].map(el=>el.value)
 function webDialog(){
  picker.innerHTML='<div class="row between"><h2>Search sources</h2>'+button('dismiss','Done')+'</div>'+
  '<div class="row"><input id="webQuery" aria-label="Search keywords or URL" maxlength="180" placeholder="Keywords, arXiv ID or article URL">'+button('webGo','Search','search','solid')+'</div>'+
- sourceChecks('querySources')+'<p class="meta">Select one or more for this search. Set defaults in Settings → Search.</p><div id="webResults" aria-live="polite"></div>'
+ sourceChecks()+'<p class="meta">'+(enabledSources.length?'Select one or more for this search. Manage sources in Settings → Search.':'All sources are off. Enable one in Settings → Search or paste an HTTPS article URL.')+'</p><div id="webResults" aria-live="polite"></div>'
  picker.showModal()
  $('webQuery').onkeydown=e=>{if(e.key==='Enter')$('webGoButton')?.click()}
  picker.querySelector('[data-a=webGo]').id='webGoButton'
@@ -150,7 +170,7 @@ async function webSearch(){
  if(!q){$('webQuery').focus();return}
  const direct=/^https:\/\//i.test(q)
  const selected=direct?['url']:checkedSources('querySources')
- if(!selected.length){area.textContent='Select at least one source.';return}
+ if(!selected.length){area.textContent=enabledSources.length?'Select at least one source.':'Search is off.';return}
  $('webQuery').blur()
  webItems=[]
  area.replaceChildren()
@@ -261,9 +281,9 @@ function home(){
  const counts=topics.map(t=>[t,papers.filter(p=>matches(p,t)).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1])
  const brief=feed?.brief||(!feed&&get('sampleAnswer',''))||(!feed?'Explore landmark work in attention, retrieval and image recognition. Refresh for new submissions.':papers.length?`${papers.length} recent submissions match your selection. ${counts.length?"Topics include "+counts.slice(0,3).map(([t,n])=>t+" ("+n+")").join(", ")+".":""} The newest paper is “${papers[0].title}”.`:'Try a broader topic or change the filters.')
  app.innerHTML=`<header><div class="brand">${logo} Folio Ink</div><div class="tabs">${['Briefing','Library'].map((t,i)=>button('tab',t,i?'save':'home',t===tab?'chosen':'',t)).join('')}</div><button class="flat" aria-label="Settings" data-a="settings">${icon('settings')}</button></header>
- <div class="hero row"><div><div class="kicker">${lib?'Saved on this device':feed?'arXiv · '+date(feed.time):'arXiv · Sample edition'}</div><h1>${lib?'My library':'Research briefing'}</h1></div>${lib?'<div class="actions">'+button('syncMenu','Sync','sync','flat')+button('importFile','Import file','plus')+'</div>':button('refresh',busy?'Refreshing…':'Refresh','sync','solid')}</div>
+ <div class="hero row"><div><div class="kicker">${lib?'Saved on this device':feed?'arXiv · '+date(feed.time):'arXiv · Sample edition'}</div><h1>${lib?'My library':'Research briefing'}</h1></div>${lib?'<div class="actions">'+button('syncMenu','Sync','sync','flat')+button('importFile','Import file','plus')+'</div>':arxivOn()?button('refresh',busy?'Refreshing…':'Refresh','sync','solid'):button('searchSettings','arXiv off','settings','flat')}</div>
  ${lib&&list.length?'<div class="librarySearch">'+icon('search')+'<input type="search" id="librarySearch" aria-label="Search library" placeholder="Search by title, author or arXiv ID"></div>':''}
- <nav>${['',...list].map(t=>button('filter',t||'All topics','',t===filter?'active':'',t)).join('')}${lib?'':button('topics','Topics','plus','flat')+button('web','Search sources','search','flat')}</nav>
+ <nav>${['',...list].map(t=>button('filter',t||'All topics','',t===filter?'active':'',t)).join('')}${lib?'':(arxivOn()?button('topics','Topics','plus','flat'):'')+button('web','Search sources','search','flat')}</nav>
  ${lib?'':`<section class="brief">${art}<div class="kicker">${icon('spark')} &nbsp; ${(feed?.brief||(!feed&&get('sampleAnswer','')))?'Saved summary':feed?'At a glance':'From the archive'}</div><p>${esc(brief)}</p><div class="actions">${button('discover','Find papers','spark','solid')}${button('brief','Summarize with AI')}</div></section>`}
  <div class="row between"><h2>${lib?'Documents':feed?'Latest papers':'Featured papers'}</h2><span class="meta" id="resultCount" aria-live="polite">${papers.length} ${lib?(papers.length===1?'item':'items'):(papers.length===1?'paper':'papers')}</span></div>
  <section class="list">${papers.map(p=>paperRow(p,lib)).join('')||'<p>Nothing here yet. Save a paper from your briefing or choose another topic.</p>'}</section>`
@@ -287,6 +307,7 @@ function parse(xml){
  }).filter(p=>p.id)
 }
 async function refresh(){
+ if(!arxivOn())return
  if(busy||opening)return
  busy=true;home()
  try{
@@ -366,7 +387,7 @@ function suggestPapers(){
  if(!match)return
  choices=available(match[1])
  box.innerHTML=choices.slice(0,4).map(p=>button('attach',p.title,'','flat',p.id)).join('')+
-   button('browse','Search arXiv…','','flat',match[1])
+   (arxivOn()?button('browse','Search arXiv…','','flat',match[1]):'')
 }
 function browse(text){
  picker.innerHTML='<div class="row between"><h2>Add papers</h2>'+button('dismiss','Done','','solid')+'</div>'+
@@ -573,7 +594,7 @@ function chat(){
  '<div class="threadBar">'+button('newthread','New chat','plus','flat')+button('history','History','','flat')+'</div>'+
  '<div id="log" role="log" data-key="'+esc(key)+'"></div>'+
  '<section id="account"></section>'+
- '<div id="addrow">'+button('at','@ Mention','','flat')+button('web','Search sources','search','flat')+button('browse',current?'Find related papers':'Browse arXiv','plus','flat')+'</div><div id="sources"></div><div id="mentions" hidden></div>'+
+ '<div id="addrow">'+button('at','@ Mention','','flat')+button('web','Search sources','search','flat')+(arxivOn()?button('browse',current?'Find related papers':'Browse arXiv','plus','flat'):'')+'</div><div id="sources"></div><div id="mentions" hidden></div>'+
  '<div class="compose"><textarea aria-label="Question" maxlength="4000" id="question" rows="2" placeholder="Ask a question or type @ to add a paper…">'+esc(get(key+':draft',''))+'</textarea><button class="solid" id="send" data-a="send" disabled>Send</button></div>'+
  '<div class="between row meta"><span>Questions and excerpts go to your AI provider. Chats save locally.</span><button class="flat" id="clear" data-a="clear">Delete chat</button></div>')
  sourceBar()
@@ -615,7 +636,7 @@ async function sendChat(retry){
    const idLookup=(id,q)=>lookup(id,q,request,parse)
    const search=async terms=>parse(await request('related',terms))
    const progress=msg=>{progressText.set(key,msg);transcript(key)}
-   Object.assign(turn,await respond({input,turns,paper,generate,search,progress,enabled:searchDefaults,lookup:idLookup}))
+   Object.assign(turn,await respond({input,turns,paper,generate,search,progress,enabled:activeDefaults(),lookup:idLookup}))
  }catch(e){turn.error=e.message}
  finally{
    progressText.delete(key)
@@ -1374,6 +1395,7 @@ document.addEventListener('click',async e=>{
  case 'filter':filter=v;home();break
  case 'refresh':await refresh();break
  case 'settings':await settings();break
+ case 'searchSettings':await settings('Search');break
  case 'prefTab':showSection(v);break
  case 'saveConfig':await saveConfig();break
  case 'web':webDialog();break
@@ -1556,10 +1578,9 @@ document.addEventListener('click',async e=>{
 })
 // Read the committed Android settings before showing search actions.
 try{
- const saved=(await config()).searchDefaults
- if(Array.isArray(saved)){
-   const valid=Object.keys(providers).filter(id=>saved.includes(id))
-   if(valid.length)searchDefaults=valid
- }
+ const saved=await config()
+ const known=ids=>Object.keys(providers).filter(id=>ids.includes(id))
+ if(Array.isArray(saved.enabledSources))enabledSources=known(saved.enabledSources)
+ if(Array.isArray(saved.searchDefaults))searchDefaults=known(saved.searchDefaults)
 }catch{} // Offline reader remains available if settings cannot be read.
 home()

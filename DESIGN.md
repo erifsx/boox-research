@@ -1,3 +1,7 @@
+# Search provider switches · 0.26
+
+The switch at the end of each row controls availability. The checkbox beside it controls the default selection. Switching a source off dims its checkbox and preserves the check mark. The search picker shows only enabled sources. Credential removal stays a separate action.
+
 # Handwriting timing · 0.25
 
 Recognition starts one second after pen-up for both connected and offline providers. The pad can still advance after two seconds near its lower edge. Both timers run from the same lift. Starting another stroke cancels the waits. One second follows the Google and Microsoft samples linked below. It may increase provider usage for writers who pause between words.

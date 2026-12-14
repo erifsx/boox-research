@@ -22,6 +22,20 @@ public class ServicesTest {
         try{Services.merge(old,new JSONObject().put("openHost","https://example.org"));throw new AssertionError();}
         catch(IOException expected){}
         System.out.println("Provider payloads, secret masking and endpoint binding passed");
+        JSONObject credentials=new JSONObject().put("tavilyKey","fixture").put("engine","tavily")
+            .put("searxHost","https://example.org").put("searchDefaults",new JSONArray().put("web"));
+        JSONObject off=Services.merge(credentials,Services.masked(credentials).put("enabledSources",new JSONArray()));
+        for(String op:new String[]{"search","related","hnSearch","patentSearch","webSearch"}){
+            try{Services.checkSearch(off,op);throw new AssertionError(op);}
+            catch(IOException expected){}
+        }
+        JSONObject on=Services.merge(off,Services.masked(off).put("enabledSources",new JSONArray().put("web")));
+        Services.checkSearch(on,"webSearch");
+        verify(on.getString("tavilyKey").equals("fixture")&&on.getString("searxHost").equals("https://example.org"));
+        verify(Services.masked(on).getBoolean("tavilyKeySet")&&!Services.masked(on).has("tavilyKey"));
+        verify(on.getJSONArray("searchDefaults").getString(0).equals("web"));
+        verify(!Services.merge(on,Services.masked(on).put("tavilyKeyClear",true)).has("tavilyKey"));
+        System.out.println("Disabled searches blocked, credentials and defaults retained until explicit removal");
         JSONObject storage=new JSONObject().put("s3Bucket","research");
         Remote s3=new Remote(storage,new JSONObject().put("protocol","s3"),null);
         verify(s3.bucketUrl("us-west-2").equals("https://s3.us-west-2.amazonaws.com/research"));
