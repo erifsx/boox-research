@@ -15,6 +15,7 @@ export function validate(data,count){
  for(const n of data.notes){
    assert(page(n.page)&&unit(n.at)&&typeof n.author==='string'&&typeof n.text==='string'&&typeof n.id==='string'&&!ids.has(n.id))
    assert(n.placement===undefined||['inline','side'].includes(n.placement))
+   assert(n.marginInk===undefined||(typeof n.marginInk==='string'&&Object.hasOwn(marginSizes,n.marginInk)))
    ids.add(n.id)
    assert(Array.isArray(n.strokes)&&n.strokes.every(s=>Array.isArray(s)&&s.every(([x,y])=>Number.isFinite(x)&&x>=0&&x<=1000&&Number.isFinite(y)&&y>=0&&y<100000)))
  }
@@ -52,6 +53,70 @@ export function inkBottom(n){
  let bottom=0
  for(const stroke of n.strokes)for(const [,y] of stroke)bottom=Math.max(bottom,y)
  return bottom
+}
+// Work on display copies only. Never split a pen-down path or use transcript offsets.
+export const marginSizes={small:1.3,medium:1.75,large:2.3,original:1}
+export function marginInk(n){
+ const scale=marginSizes[n.marginInk||'medium']
+ if(scale===1)return n
+ const boxes=[]
+ for(const pts of n.strokes){
+   if(!pts.length)continue
+   let l=Infinity,r=0,t=Infinity,b=0
+   for(const [x,y] of pts){
+     l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)
+   }
+   boxes.push({pts,l,r,t,b,mid:(t+b)/2})
+ }
+ if(!boxes.length)return {strokes:[]}
+ // Estimate letter height from substantial strokes, excluding dots and crossbars.
+ const heights=boxes.map(s=>s.b-s.t).filter(h=>h>=6).sort((a,b)=>a-b)
+ const em=Math.max(12,Math.min(100,heights[Math.floor(heights.length*.6)]||32))
+ const rows=[]
+ for(const s of boxes.sort((a,b)=>a.mid-b.mid)){
+   let row=rows.at(-1)
+   if(!row||s.mid-row.mid>em*.85){
+     row={mid:s.mid,parts:[]}
+     rows.push(row)
+   }
+   row.parts.push(s)
+   row.mid+=(s.mid-row.mid)/row.parts.length
+ }
+ const strokes=[]
+ let top=20
+ for(const row of rows){
+   const words=[]
+   for(const s of row.parts.sort((a,b)=>a.l-b.l)){
+     let w=words.at(-1)
+     if(!w||s.l-w.r>em*.43){
+       w={l:s.l,r:s.r,t:s.t,b:s.b,parts:[]}
+       words.push(w)
+     }
+     w.r=Math.max(w.r,s.r);w.t=Math.min(w.t,s.t);w.b=Math.max(w.b,s.b)
+     w.parts.push(s)
+   }
+   let x=20,line=[]
+   function flush(){
+     if(!line.length)return
+     let t=Infinity,b=0
+     for(const w of line){t=Math.min(t,w.t);b=Math.max(b,w.b)}
+     for(const w of line)for(const s of w.parts){
+       strokes.push(s.pts.map(([u,v])=>[w.x+(u-w.l)*w.k,top+(v-t)*w.k]))
+     }
+     top+=(b-t)*line[0].k+Math.max(16,em*scale*.36)
+     x=20;line=[]
+   }
+   for(const w of words){
+     const width=w.r-w.l
+     if(x+width*scale>980)flush()
+     // An unusually long word gets a line to itself at its own uniform scale.
+     w.k=Math.min(scale,960/Math.max(1,width))
+     w.x=x;line.push(w)
+     x+=width*w.k+em*scale*.6
+   }
+   flush()
+ }
+ return {strokes}
 }
 function wrap(text,font,size,width){
  const lines=[]
@@ -92,12 +157,13 @@ async function draw(out,src,idx,notes,marks,font,placement){
    const side=placement(n),width=side?marginWidth:W
    const lines=wrap(n.text,font,11,width-32)
    const label=wrap(n.author+'  ·  '+(n.created||'').slice(0,10),font,10,width-32)
-   const ink=n.strokes.length?(inkBottom(n)+20)*(width-32)/1000:0
+   const display=side?marginInk(n):n
+   const ink=display.strokes.length?(inkBottom(display)+20)*(width-32)/1000:0
    const height=36+14*label.length+ink+15*lines.length
    const top=side?Math.max(n.at*H+offset,bottom):n.at*H+offset
    if(side)bottom=top+height+8
    else offset+=height
-   return {n,top,height,lines,label,ink,width,side}
+   return {n:display,top,height,lines,label,ink,width,side}
  })
  const fullH=Math.max(H+offset,bottom)
  const fullW=bottom?W+marginWidth+10:W

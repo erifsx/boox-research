@@ -43,3 +43,24 @@ const allInline=await create(bytes,data,{layout:'inline',fontBytes})
 assert.equal((await lib.PDFDocument.load(allInline)).getPage(0).getWidth(),600)
 assert.throws(()=>validate({...data,notes:[{...data.notes[0],placement:'unknown'}]},2))
 console.log('Mixed layout round trip and forced inline override passed')
+import {marginInk} from './assets/pdfn.mjs'
+const handwritten={...data.notes[0],strokes:[
+ [[10,30],[90,60]],[[94,38],[210,60]],[[265,20],[480,60]],
+ [[535,20],[760,60]],[[610,12],[611,13]],[[0,100],[1000,110]]
+]}
+const snapshot=structuredClone(handwritten)
+const flow=marginInk(handwritten).strokes
+assert.equal(flow.length,6)
+assert.equal(flow[0][1][1],flow[2][1][1])
+assert.ok(flow[3][0][1]>flow[2][1][1])
+assert.ok(Math.abs(flow[4][0][1]-flow[3][0][1]+8*1.75)<1e-8)
+assert.equal(flow[5][1][0],980)
+assert.ok(Math.abs(flow[5][1][1]-flow[5][0][1]-9.6)<1e-8)
+assert.ok(flow.flat().every(([x,y])=>x>=20&&x<=980&&y>=20))
+assert.deepEqual(marginInk({...handwritten,marginInk:'original'}).strokes,snapshot.strokes)
+assert.deepEqual(handwritten,snapshot)
+assert.throws(()=>validate({...data,notes:[{...handwritten,marginInk:'bad'}]},2))
+handwritten.marginInk='large'
+const reflowed=await create(bytes,{...data,notes:[handwritten]},{layout:'side',fontBytes})
+assert.deepEqual((await unpack(reflowed)).data.notes[0],handwritten)
+console.log('Word wrapping, dots, long strokes, original layout and saved sizes passed')

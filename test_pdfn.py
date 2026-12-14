@@ -21,7 +21,7 @@ with sync_playwright() as pw:
       if(op==='models')data='[{"slug":"test"}]'
       if(op==='generate'){
          if(!JSON.parse(data).input[0].content[1].image_url.startsWith('data:image/png'))throw Error('Missing ink')
-         data='Why attention?'
+         data='Why attention? Why attention?'
       }
       if(op==='export'){window.filename=data;window.chunks=[];window.finished=false}
       if(op==='chunk'){if(data)chunks.push(data);else window.finished=true}
@@ -61,14 +61,14 @@ with sync_playwright() as pw:
         for i,char in enumerate(text):
             for line in paths.get(char,[]):draw([(x+a+b*-.12,25+b+i%3) for a,b in line])
             x+=49 if char=='W' else 27
-    write('Why attention?')
+    write('Why attention? Why attention?')
     before=p.locator('.writingPad').bounding_box()['height']
     draw([(35,221),(78,235),(119,212)])
     assert p.locator('.writingPad').bounding_box()['height']>before+80
     shot('Writing')
     click('Done')
     p.wait_for_selector('.noteText')
-    assert p.locator('.noteText').inner_text()=='Why attention?'
+    assert p.locator('.noteText').inner_text()=='Why attention? Why attention?'
     click('Expand')
     assert p.locator('.writingPad').bounding_box()['height']>before
     p.locator('#transcript').fill('Why attention? Compare parallel training with recurrence.')
@@ -135,6 +135,17 @@ with sync_playwright() as pw:
     assert 'Sam Lee' in p.locator('.noteBody').inner_text()
     p.locator('#viewport').evaluate('v=>v.scrollTop=35')
     shot('Mixed')
+    select=p.locator('.marginSize select')
+    measure=lambda:p.locator('.noteColumn .writingPad').evaluate('el=>el.viewBox.baseVal.height')
+    medium=measure()
+    select.select_option('original')
+    assert measure()<medium
+    select.select_option('small')
+    assert measure()<medium
+    select.select_option('large')
+    assert measure()>medium
+    p.locator('#viewport').evaluate('v=>v.scrollTop=35')
+    shot('Reflow')
     export('Export PDFN')
     p.reload()
     click('Library')
@@ -142,6 +153,7 @@ with sync_playwright() as pw:
     p.wait_for_selector('.noteColumn .writingPad')
     assert 'Alex Chen' in p.locator('.noteColumn').inner_text()
     assert 'Sam Lee' in p.locator('.noteBody').inner_text()
+    assert select.input_value()=='large'
     click('Show inline')
     assert p.locator('.noteBody .inkNote').count()==2
     p.locator('.inkNote').last.get_by_text('Expand',exact=True).click()

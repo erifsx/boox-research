@@ -128,3 +128,6 @@ dialog:has(#log) #account{gap:4px}
 .noteBody{min-width:0}
 .marginNotes .inkNote>.row{align-items:flex-start}
 .marginNotes .inkNote button{padding:5px 8px;font-size:14px}
+.inkNote .marginSize{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:15px;margin:8px 0}
+.marginSize select{width:auto;font:inherit;color:inherit;background:#fffefa;border:1px solid;border-radius:5px;min-height:40px;padding:5px 8px}
+.writingPad.marginPad{background:#fffefa;stroke-width:4}

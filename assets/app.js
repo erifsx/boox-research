@@ -1,5 +1,5 @@
 import {ensureNotebook,saveNotes,writeExport,importNotebook,original,recognize} from './notebook.js'
-import {inkBottom} from './pdfn.mjs'
+import {inkBottom,marginInk,marginSizes} from './pdfn.mjs'
 import {belongsTo,historyKeys,removeHistory} from './history.js'
 import {respond,discoveryMessages} from './discovery.js'
 import {keywords,query,localMatches} from './related.js'
@@ -464,8 +464,24 @@ function noteBlock(n){
    pad.append(path)
    return path
  }
- for(const s of n.strokes)pathFor(s)
- let height=Math.max(editing?260:0,Math.ceil(inkBottom(n))+(editing?190:n.strokes.length?24:0))
+ const margin=!editor&&inMargin(n)&&n.strokes.length
+ const display=margin?marginInk(n):n
+ if(margin){
+   const control=document.createElement('label')
+   control.className='marginSize'
+   control.textContent='Handwriting'
+   const select=document.createElement('select')
+   for(const key of Object.keys(marginSizes)){
+     select.add(new Option(key==='original'?'Original layout':key[0].toUpperCase()+key.slice(1),key))
+   }
+   select.value=n.marginInk||'medium'
+   select.onchange=()=>{n.marginInk=select.value;persist();composeSheet(n.id)}
+   control.append(select)
+   pad.before(control)
+   pad.classList.add('marginPad')
+ }
+ for(const s of display.strokes)pathFor(s)
+ let height=Math.max(editing?260:0,Math.ceil(inkBottom(display))+(editing?190:n.strokes.length?24:0))
  function size(){
    pad.style.display=height?'block':'none'
    pad.setAttribute('viewBox','0 0 1000 '+height)
@@ -473,7 +489,7 @@ function noteBlock(n){
  }
  size()
  if(!editing){
-   block.onclick=e=>{if(!e.target.closest('button'))editNote(n)}
+   block.onclick=e=>{if(!e.target.closest('button,label,select'))editNote(n)}
    return block
  }
  const transcript=block.querySelector('textarea')
