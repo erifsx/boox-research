@@ -30,7 +30,11 @@ jobs:
       - name: Start Android 16 tablet
         run: |
           image="system-images;android-36;google_apis;x86_64"
-          sdkmanager --install "emulator" "platform-tools" "$image" > /tmp/sdklog || { tail -c 600 /tmp/sdklog; exit 1; }
+          for attempt in 1 2 3; do
+            sdkmanager --install "emulator" "platform-tools" "$image" >/tmp/sdklog && break
+            tail -c 300 /tmp/sdklog
+            sleep 5
+          done
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd -n Tablet -k "$image" --force -p "$ANDROID_AVD_HOME/Tablet.avd"
