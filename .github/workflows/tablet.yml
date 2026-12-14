@@ -1,7 +1,7 @@
 name: Android tablet QA
 on:
   push:
-    branches: [qa/tablet-v0.17]
+    branches: [qa/tablet-v0.18]
 permissions:
   contents: write
 jobs:
@@ -54,11 +54,11 @@ jobs:
           adb shell input keyevent 82
           adb shell dumpsys webviewupdate | head -15
           adb install app.apk
-          echo '328c66c177b8685793fd829660178d2792759daaeda8084547ad8b24e02498cb  candidate.apk' | sha256sum -c -
+          echo 'b7a3b0ce4b64a75f29cd33e021bd48ebad9ad039c5e2dbab73e1445eb330feb6  candidate.apk' | sha256sum -c -
           adb install -r candidate.apk
-          adb shell dumpsys package io.erifsx.folioink | grep versionName
+          adb shell dumpsys package io.erifsx.folioink.reader | grep versionName
           adb shell mkdir -p /sdcard/Download
-          echo '<h1>A study of memory</h1><p>How do readers retain information?</p><p>Comparing two approaches to note-taking.</p>' > Sample.html
+          echo '<h1>A study of memory</h1><p>How do readers retain information? Every new experiment begins with a question worth revisiting. We compare two approaches to note taking during a study of memory.</p><p>The next day, readers return to the same passage and try to explain what they remember.</p>' > Sample.html
           adb push Sample.html /sdcard/Download/Sample.html
           adb push Sample.pdfn /sdcard/Download/Sample.pdfn
           adb shell ls -l /sdcard/Download/Sample.pdfn
@@ -66,7 +66,7 @@ jobs:
       - name: Test installed APK
         run: |
           set -o pipefail
-          python -u -m qa.storage | tee results/tests.txt
+          python -u -m qa.reader | tee results/tests.txt
       - name: Save screenshots from the clean emulator on QA branch
         if: always()
         env:

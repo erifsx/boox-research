@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 import uiautomator2 as u2
 d=u2.connect()
-pkg='io.erifsx.folioink'
+pkg='io.erifsx.folioink.reader'
 out=Path('results')
 def adb(*args):return subprocess.check_output(['adb',*args],text=True).strip()
 def tree():return ET.fromstring(d.dump_hierarchy())
@@ -33,7 +33,7 @@ def tap(pattern,wait=7):
     time.sleep(.45)
 def launch():
     d.app_stop(pkg)
-    adb('shell','am','start','-W','-n',pkg+'/.Main')
+    adb('shell','am','start','-W','-n',pkg+'/io.erifsx.folioink.Main')
     time.sleep(2)
 def run(name,fn):
     print('BEGIN',name)
