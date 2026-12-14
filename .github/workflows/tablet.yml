@@ -57,18 +57,10 @@ jobs:
           adb shell settings put global animator_duration_scale 0
           adb shell input keyevent 82
           adb shell dumpsys webviewupdate | head -15
-          adb install app.apk
+          adb install --no-streaming -r app.apk || { sleep 12; adb install --no-streaming -r app.apk; }
           echo 'fd714e72366b85149982d8c2881a05d6201c7a44d078ec3e3dd2d4948cb0b23d  candidate.apk' | sha256sum -c -
-          adb install -r candidate.apk
+          adb install --no-streaming -r candidate.apk || { sleep 12; adb install --no-streaming -r candidate.apk; }
           adb shell dumpsys package io.erifsx.folioink.reader | grep versionName
-          adb shell mkdir -p /sdcard/Download
-          echo '<h1>A study of memory</h1><p>How do readers retain information? Every new experiment begins with a question worth revisiting. We compare two approaches to note taking during a study of memory.</p><p>The next day, readers return to the same passage and try to explain what they remember.</p>' > Sample.html
-          for attempt in {1..12}; do
-            adb push Sample.html /sdcard/Download/Sample.html && break
-            sleep 5
-          done
-          adb shell test -s /sdcard/Download/Sample.html
-          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/Sample.html
       - name: Test installed APK
         run: |
           set -o pipefail
