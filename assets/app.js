@@ -31,11 +31,160 @@ function button(a,label,i='',cls='',value=''){
 const date=d=>new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})
 const matches=(p,t)=>p.cats.includes(t)||[p.title,p.summary,p.authors].join(' ').toLowerCase().includes(t.toLowerCase())
 const all=()=>tab==='Library'?Object.values(library).reverse():feed?.papers??samples
+const apiLabel=id=>id==='claude'?'Claude':id==='open'?'OpenAI-compatible API':'ChatGPT'
+const protocols={smb:'SMB',s3:'Amazon S3',sftp:'SFTP'}
+const config=async()=>JSON.parse(await request('config',''))
+async function settings(section='Profile'){
+ const cfg=await config()
+ function field(id,label,placeholder='',type='text',value=cfg[id]||''){
+   const secret=type==='password'
+   const saved=secret&&cfg[id+'Set']
+   return '<label>'+label+'<input autocomplete="'+(secret?'new-password':'off')+'" id="'+id+'" type="'+type+'" value="'+(secret?'':esc(value))+'" placeholder="'+esc(saved?'Saved · leave blank to keep':placeholder)+'"></label>'+
+     (saved?'<label class="opt"><input type="checkbox" id="'+id+'Clear">Remove saved '+label.toLowerCase()+'</label>':'')
+ }
+ const password=(id,label)=>field(id,label,'','password')
+ const select=(id,label,items)=>'<label>'+label+'<select id="'+id+'">'+Object.entries(items).map(([key,value])=>'<option value="'+key+'" '+(cfg[id]===key?'selected':'')+'>'+value+'</option>').join('')+'</select></label>'
+ const group=(key,body)=>'<div data-group="'+key+'">'+body+'</div>'
+ const sync=Object.entries(protocols).map(([key,label])=>{
+   const s3=key==='s3'
+   return '<details><summary>'+label+'</summary>'+
+     field(key+'Host',s3?'HTTPS endpoint (optional)':'Server',s3?'Default AWS regional endpoint':'files.example.org')+
+     (s3?field('s3Region','Region','us-east-1')+field('s3Bucket','Bucket'):
+        field(key+'Port','Port',key==='smb'?'445':'22','number'))+
+     (key==='smb'?field('smbShare','Share')+field('smbDomain','Domain (optional)'):'')+
+     field(key+'Path',s3?'Folder prefix':'Folder',s3?'research':'papers')+
+     field(key+'User',s3?'Access key ID':'Username')+password(key+'Key',s3?'Secret access key':'Password')+
+     (s3?password('s3Token','Session token (optional)'):'')+
+     (key==='sftp'?field('sftpPin','Trusted server public key','ssh-ed25519 AAAA…')+'<p>Use the key type and base64 value supplied by the server administrator.</p>':'')+'</details>'
+ }).join('')
+ dialog('Settings','<div id="preferences"><nav>'+['Profile','AI','Web','Sync'].map(t=>button('prefTab',t,'',t===section?'active':'',t)).join('')+'</nav>'+
+ group('Profile','<h3>Note author</h3>'+field('noteAuthor','Display name','Your name','text',author())+
+ '<p>Existing notes retain their original author.</p><label class="opt"><input type="checkbox" id="transcribeAuto" '+(get('autoText',false)?'checked':'')+'>Transcribe handwriting on Done</label><p>This sends an image of the note to the selected AI provider. A vision model is required.</p>')+
+ group('AI','<h3>AI provider</h3>'+select('provider','Use for chat, summaries and transcription',{plan:'ChatGPT subscription',claude:'Claude API',open:'OpenAI-compatible API'})+
+ '<p>Requests include relevant document excerpts and conversation history. API providers may bill separately.</p>'+
+ '<div data-provider="plan"><section id="account"></section></div>'+
+ '<div data-provider="claude">'+field('claudeModel','Model ID','Model ID from Anthropic Console')+password('claudeKey','Claude API key')+'</div>'+
+ '<div data-provider="open">'+field('openHost','HTTPS base URL','https://api.openai.com/v1')+field('openModel','Model ID','Enter the server’s model ID')+password('openKey','API key')+'<p>Use a trusted base URL. Folio Ink appends /chat/completions.</p></div>')+
+ group('Web','<h3>Article search</h3>'+select('engine','Search engine',{searx:'SearXNG',tavily:'Tavily'})+
+ '<p>Web queries go to this service. arXiv search remains available separately.</p>'+
+ '<div data-engine="searx">'+field('searxHost','SearXNG base URL','https://search.example.org')+'<p>Choose a trusted instance with JSON results enabled.</p></div>'+
+ '<div data-engine="tavily">'+password('tavilyKey','Tavily API key')+'</div>')+
+ group('Sync','<h3>Document sources</h3><p>Save a connection, then use Sync in Library. New versions are imported as separate copies. No uploads or deletions.</p>'+sync)+
+ '<div class="saveBar"><span id="configError" role="alert"></span>'+button('saveConfig','Save settings','','solid')+'</div></div>')
+ for(const id of ['provider','engine']){
+   const update=()=>panel.querySelectorAll('[data-'+id+']').forEach(el=>el.hidden=el.dataset[id]!==$(id).value)
+   $(id).onchange=()=>{
+    update()
+    if(id==='provider')$('transcribeAuto').checked=false
+  }
+  update()
+ }
+ showSection(section)
+ await account('planStatus')
+}
+function showSection(section){
+ panel.querySelectorAll('[data-group]').forEach(el=>el.hidden=el.dataset.group!==section)
+ panel.querySelectorAll('[data-a=prefTab]').forEach(b=>b.classList.toggle('active',b.dataset.v===section))
+ panel.scrollTop=0
+}
+async function saveConfig(){
+ const values={}
+ for(const el of $('preferences').querySelectorAll('input,select')){
+   if(['noteAuthor','transcribeAuto'].includes(el.id)||el.closest('#account'))continue
+   values[el.id]=el.type==='checkbox'?el.checked:el.type==='password'?el.value:el.value.trim()
+ }
+ try{
+   if(values.provider==='open'&&(!values.openHost||!values.openModel))throw Error('Enter a base URL and model in AI.')
+   if(values.provider==='claude'&&(!values.claudeModel||values.claudeKeyClear||(!values.claudeKey&&!$('claudeKeyClear'))))throw Error('Enter the Claude key and model in AI.')
+   await request('configure',JSON.stringify(values))
+   put('pdfnAuthor',$('noteAuthor').value.trim().slice(0,64))
+   put('autoText',$('transcribeAuto').checked)
+   panel.close();toast('Settings saved')
+ }catch(e){$('configError').textContent=e.message}
+}
+async function transferred(op,value){
+ const id=await request(op,value)
+ const response=await fetch('transfer/'+id,{cache:'no-store'})
+ if(!response.ok)throw Error('Transfer interrupted')
+ return new Uint8Array(await response.arrayBuffer())
+}
+function webDialog(){
+ picker.innerHTML='<div class="row between"><h2>Search articles</h2>'+button('dismiss','Done')+'</div>'+
+ '<p class="meta">Search the web with SearXNG or Tavily. Choose your service in Settings → Web.</p>'+
+ '<div class="row"><input id="webQuery" aria-label="Search the web" maxlength="180" placeholder="Topic or https:// article URL">'+button('webGo','Search','search','solid')+'</div><div id="webResults"></div>'
+ picker.showModal()
+ $('webQuery').onkeydown=e=>{if(e.key==='Enter')$('webGoButton')?.click()}
+ picker.querySelector('[data-a=webGo]').id='webGoButton'
+ $('webQuery').focus()
+}
+let webItems=[]
+async function webSearch(){
+ const area=$('webResults'),q=$('webQuery').value.trim()
+ if(!q)return
+ area.textContent='Searching…'
+ try{
+   const items=q.startsWith('https://')?[{title:new URL(q).hostname,url:q,snippet:''}]:JSON.parse(await request('webSearch',q))
+   if(!area.isConnected)return
+   webItems=items
+   area.innerHTML=items.map((item,i)=>'<article><h3>'+esc(item.title)+'</h3><div class="meta">'+esc(item.url)+'</div><p>'+esc(item.snippet)+'</p>'+
+     button('webRead',$('log')?'Add to chat':'Save and read','book','',String(i))+'</article>').join('')||'No HTTPS results.'
+ }catch(e){area.textContent=e.message}
+}
+async function webRead(b,index){
+ const item=webItems[index],inChat=!!$('log')
+ b.disabled=true;b.textContent='Importing…'
+ try{
+   const bytes=await transferred('article',item.url)
+   const pdf=String.fromCharCode(...bytes.slice(0,5))==='%PDF-'
+   const {paper}=await importNotebook(request,{name:item.title+(pdf?'.pdf':'.html'),bytes,url:item.url,title:item.title})
+   library[paper.id]=paper;put('library',library)
+   if(!b.isConnected||!picker.open)return
+   if(inChat){b.disabled=false;await attach(paper.id,b,paper)}
+   else{picker.close();tab='Library';filter='';home();await openPaper(paper,true)}
+ }catch(e){b.textContent='Retry';b.disabled=false;b.after(document.createTextNode(' '+e.message))}
+}
+async function syncMenu(){
+ const cfg=await config()
+ const options=Object.entries(protocols).filter(([key])=>cfg[key+'User']).map(([key,label])=>button('syncRun',label,'','',key)).join('')
+ dialog('Sync documents','<p>Import new and changed files from one folder. Existing notes stay with their local copies.</p><div class="actions">'+options+button('syncSetup','Configure sources','settings','flat')+'</div><div id="syncResult" role="status"></div>')
+}
+let syncing=false
+async function syncRun(protocol){
+ if(syncing)return
+ syncing=true
+ const area=$('syncResult')
+ area.textContent='Checking folder…'
+ try{
+   const cfg=await config()
+   const fingerprint=JSON.stringify(Object.entries(cfg).filter(([k])=>k.startsWith(protocol)&&!k.endsWith('Set')).sort())
+   const files=JSON.parse(await request('remoteList',JSON.stringify({protocol})))
+   let added=0,skipped=0
+   const failures=[]
+   for(const file of files){
+     if(!panel.open||!area.isConnected)break
+     const info=JSON.stringify([fingerprint,file.name,file.size,file.revision])
+     const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(info))),b=>b.toString(16).padStart(2,'0')).join('')
+     if(Object.values(library).some(p=>p.syncHash===hash)){skipped++;continue}
+     area.textContent='Importing '+file.name+'…'
+     try{
+       const bytes=await transferred('remoteGet',JSON.stringify({protocol,name:file.name}))
+       const {paper}=await importNotebook(request,{name:file.name,bytes})
+       paper.syncHash=hash
+       library[paper.id]=paper;put('library',library)
+       added++
+     }catch(e){failures.push(file.name+' — '+e.message)}
+   }
+   area.textContent=added+' imported · '+skipped+' unchanged'+(failures.length?'\n'+failures.join('\n'):'')
+   if(!current)home()
+ }catch(e){area.textContent=e.message}
+ finally{syncing=false}
+}
+
 function paperRow(p,lib){
  const imported=p.id.startsWith('pdfn-'),saved=!!library[p.id]
  const last=get('page'+p.id,0),total=get('pages'+p.id,0)
  const progress=last?'Page '+last+(total?' of '+total:''):'Unread'
- const meta=imported?'Imported notebook':esc(p.authors)+' &nbsp;·&nbsp; arXiv '+esc(p.id)
+ const meta=imported?esc(p.url||'Imported notebook'):esc(p.authors)+' &nbsp;·&nbsp; arXiv '+esc(p.id)
  return `<article>
  <div class="row byline"><span class="tag ${p.cat==='cs.AI'?'rust':p.cat==='cs.LG'?'blue':''}">${esc(p.cat)}</span><span class="meta">${date(p.date)}</span>
  ${lib?'<span class="progress">'+(last?icon('book'):'')+progress+'</span>':button('save',saved?'Saved':'Save','save',saved?'flat saved':'flat',p.id)}</div>
@@ -49,19 +198,19 @@ function home(){
  const list=lib?[...new Set(all().map(p=>p.cat))]:topics
  const counts=topics.map(t=>[t,papers.filter(p=>matches(p,t)).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1])
  const brief=feed?.brief||(!feed&&get('sampleAnswer',''))||(!feed?'Explore landmark work in attention, retrieval and image recognition. Refresh for new submissions.':papers.length?`${papers.length} recent submissions match your selection. ${counts.length?"Topics include "+counts.slice(0,3).map(([t,n])=>t+" ("+n+")").join(", ")+".":""} The newest paper is “${papers[0].title}”.`:'Try a broader topic or change the filters.')
- app.innerHTML=`<header><div class="brand">${logo} Folio Ink</div><div class="tabs">${['Briefing','Library'].map((t,i)=>button('tab',t,i?'save':'home',t===tab?'chosen':'',t)).join('')}</div><button class="flat" aria-label="ChatGPT settings" data-a="settings">${icon('settings')}</button></header>
- <div class="hero row"><div><div class="kicker">${lib?'Saved on this device':feed?'arXiv · '+date(feed.time):'arXiv · Sample edition'}</div><h1>${lib?'My library':'Research briefing'}</h1></div>${lib?button('importFile','Import PDFN','plus'):button('refresh',busy?'Refreshing…':'Refresh','sync','solid')}</div>
+ app.innerHTML=`<header><div class="brand">${logo} Folio Ink</div><div class="tabs">${['Briefing','Library'].map((t,i)=>button('tab',t,i?'save':'home',t===tab?'chosen':'',t)).join('')}</div><button class="flat" aria-label="Settings" data-a="settings">${icon('settings')}</button></header>
+ <div class="hero row"><div><div class="kicker">${lib?'Saved on this device':feed?'arXiv · '+date(feed.time):'arXiv · Sample edition'}</div><h1>${lib?'My library':'Research briefing'}</h1></div>${lib?'<div class="actions">'+button('syncMenu','Sync','sync','flat')+button('importFile','Import file','plus')+'</div>':button('refresh',busy?'Refreshing…':'Refresh','sync','solid')}</div>
  ${lib&&list.length?'<div class="librarySearch">'+icon('search')+'<input type="search" id="librarySearch" aria-label="Search library" placeholder="Search by title, author or arXiv ID"></div>':''}
- <nav>${['',...list].map(t=>button('filter',t||'All topics','',t===filter?'active':'',t)).join('')}${lib?'':button('topics','Topics','plus','flat')}</nav>
+ <nav>${['',...list].map(t=>button('filter',t||'All topics','',t===filter?'active':'',t)).join('')}${lib?'':button('topics','Topics','plus','flat')+button('web','Web search','search','flat')}</nav>
  ${lib?'':`<section class="brief">${art}<div class="kicker">${icon('spark')} &nbsp; ${(feed?.brief||(!feed&&get('sampleAnswer','')))?'Saved summary':feed?'At a glance':'From the archive'}</div><p>${esc(brief)}</p><div class="actions">${button('discover','Find papers','spark','solid')}${button('brief','Summarize with AI')}</div></section>`}
- <div class="row between"><h2>${lib?'Downloaded papers':feed?'Latest papers':'Featured papers'}</h2><span class="meta" id="resultCount" aria-live="polite">${papers.length} ${papers.length===1?'paper':'papers'}</span></div>
+ <div class="row between"><h2>${lib?'Documents':feed?'Latest papers':'Featured papers'}</h2><span class="meta" id="resultCount" aria-live="polite">${papers.length} ${lib?(papers.length===1?'item':'items'):(papers.length===1?'paper':'papers')}</span></div>
  <section class="list">${papers.map(p=>paperRow(p,lib)).join('')||'<p>Nothing here yet. Save a paper from your briefing or choose another topic.</p>'}</section>`
  for(const b of app.querySelectorAll('[data-a=tab],[data-a=filter]'))b.setAttribute('aria-pressed',b.matches('.chosen,.active'))
  const search=$('librarySearch')
  if(search)search.oninput=()=>{
    const q=search.value.trim().toLowerCase()
    const results=papers.filter(p=>[p.title,p.authors,p.id].join(' ').toLowerCase().includes(q))
-   $('resultCount').textContent=results.length+(results.length===1?' paper':' papers')
+   $('resultCount').textContent=results.length+(results.length===1?' item':' items')
    app.querySelector('.list').innerHTML=results.map(p=>paperRow(p,true)).join('')||'<p>No matches. Try another search or topic.</p>'
  }
 }
@@ -92,6 +241,15 @@ async function account(op='status',value=''){
  const state=JSON.parse(await request(op,value))
  if(!area.isConnected)return
  const selected=state.accounts.find(x=>x.id===state.active)
+ if(state.api){
+   area.innerHTML='<div id="models">Loading model…</div>'
+   const models=JSON.parse(await request('models',''))
+   if(!area.isConnected)return
+   $('models').innerHTML='<select id="model" aria-label="AI model" data-client="'+esc(state.active)+'">'+models.map(m=>'<option value="'+esc(m.slug)+'">'+esc(m.name)+'</option>').join('')+'</select>'+
+     ($('log')?'':button('generate','Generate answer','spark','solid',state.active))
+   if($('log'))$('send').disabled=sending.has($('log').dataset.key)
+   return
+ }
  const options=state.accounts.map(x=>button('login',(x===selected?'Reconnect ':'Use ')+x.label,'','',x.id)).join(' ')
  const chatting=!!$('log'),settings=!$('prompt')&&!chatting
  area.innerHTML=(state.welcome?'<p><strong>You’re using your ChatGPT plan.</strong> Manage usage in ChatGPT settings.</p>'+button('welcome','Got it'):'')+
@@ -337,7 +495,7 @@ function transcript(key){
  log.innerHTML=(!turns.length?initialChat():'')+
  (legacy?'<details><summary>Earlier saved answer on this page</summary>'+esc(legacy)+'</details>':'')+
  turns.map((t,i)=>'<section class="question"><strong>You'+(t.page?' · PDF page '+t.page:'')+'</strong><div>'+esc(t.question)+'</div>'+(t.ids?.length?'<small>Also used · '+t.ids.map(id=>esc(library[id]?.title||id)).join(' · ')+'</small>':'')+'</section>'+
- '<section class="reply"><strong>'+icon('spark')+' ChatGPT</strong><div>'+
+ '<section class="reply"><strong>'+icon('spark')+' '+esc(t.provider||'ChatGPT')+'</strong><div>'+
  (t.answer?cite(t.answer,t.ids):waiting?esc(progressText.get(key)||'Thinking…'):esc(t.error||'Request interrupted.')+' '+button('retry','Retry'))+
  '</div>'+recommendations(t,i,key)+'</section>').join('')
  $('question').disabled=waiting
@@ -352,9 +510,9 @@ function chat(){
  '<div class="threadBar">'+button('newthread','New chat','plus','flat')+button('history','History','','flat')+'</div>'+
  '<div id="log" role="log" data-key="'+esc(key)+'"></div>'+
  '<section id="account"></section>'+
- '<div id="addrow">'+button('at','@ Mention','','flat')+button('browse',current?'Find related papers':'Browse arXiv','plus','flat')+'</div><div id="sources"></div><div id="mentions" hidden></div>'+
+ '<div id="addrow">'+button('at','@ Mention','','flat')+button('web','Web search','search','flat')+button('browse',current?'Find related papers':'Browse arXiv','plus','flat')+'</div><div id="sources"></div><div id="mentions" hidden></div>'+
  '<div class="compose"><textarea aria-label="Question" maxlength="4000" id="question" rows="2" placeholder="Ask a question or type @ to add a paper…">'+esc(get(key+':draft',''))+'</textarea><button class="solid" id="send" data-a="send" disabled>Send</button></div>'+
- '<div class="between row meta"><span>Uses your plan. Search terms go to arXiv. Chats save locally.</span><button class="flat" id="clear" data-a="clear">Delete chat</button></div>')
+ '<div class="between row meta"><span>Questions and excerpts go to your AI provider. Chats save locally.</span><button class="flat" id="clear" data-a="clear">Delete chat</button></div>')
  sourceBar()
  $('question').oninput=e=>{put(key+':draft',e.target.value);suggestPapers()}
  $('question').onkeydown=e=>{
@@ -367,7 +525,7 @@ function chat(){
 async function sendChat(retry){
  const key=$('log').dataset.key, pdf=doc, paper=current
  if(sending.has(key)||attachmentBusy)return
- if(!$('model')){alert('Connect your ChatGPT plan and select a model first.');return}
+ if(!$('model')){alert('Choose a provider and model in Settings.');return}
  const client=$('model').dataset.client, model=$('model').value
  const turns=get(key,[])
  const question=$('question').value.trim()
@@ -382,6 +540,7 @@ async function sendChat(retry){
  }
  const turn=turns.at(-1)
  if(retry)turn.ids=sources(key)
+ turn.provider=apiLabel(client)
  delete turn.error
  sending.add(key)
  put(key,turns)
@@ -404,7 +563,7 @@ async function sendChat(retry){
 function handoff(prompt){
  const answer=feed?(feed.brief||''):get('sampleAnswer','')
  dialog('Research summary',
-    '<p>Generate sends the text below to OpenAI and uses your ChatGPT plan. Review it first.</p>'+
+    '<p>Review the text below before sending it to your selected AI provider.</p>'+
     '<label>Prompt<textarea id="prompt" rows="4">'+esc(prompt)+'</textarea></label>'+
     '<section id="account"></section>'+
     '<label>Response<textarea rows="5" id="response" placeholder="Your answer will appear here">'+esc(answer)+'</textarea></label>'+
@@ -441,7 +600,7 @@ function captureLegacy(data,id,count){
 function identity(insert=''){
  dialog('Note author','<label>Display name<input id="author" maxlength="64" value="'+esc(author())+'" placeholder="Your name"></label>'+
  '<label class="opt"><input type="checkbox" id="autoText" '+(get('autoText',false)?'checked':'')+'> Transcribe handwriting when I tap Done</label>'+
- '<p>Transcription sends an image of the ink in this note to your ChatGPT plan. Your PDF stays on the device. You can edit the text yourself at any time.</p>'+
+ '<p>Transcription sends an image of the ink in this note to your selected AI provider. Your PDF stays on the device. You can edit the text yourself at any time.</p>'+
  button('setAuthor','Save preferences','','solid',insert))
 }
 function startInline(typed=false){
@@ -619,7 +778,7 @@ async function finishInk(force=false,approved=false){
  const data=notebook,id=current.id
  const auto=get('autoText',false)
  if(force&&!approved&&(!auto||n.manual)){
-   dialog('Transcribe handwriting?','<p>Send an image of this note to your ChatGPT plan. This replaces the transcript, keeping your original ink.</p>'+button('approveInk','Send note','','solid'))
+   dialog('Transcribe handwriting?','<p>Send an image of this note to your selected AI provider. This replaces the transcript, keeping your original ink.</p>'+button('approveInk','Send note','','solid'))
    return
  }
  if(n.strokes.length&&(force||(auto&&n.dirty&&!n.manual))){
@@ -647,10 +806,10 @@ function searchNotes(){
  $('findNote').oninput=update;update()
 }
 function exportMenu(){
- dialog('Export paper','<p>PDFN keeps your original PDF, typed notes, editable ink, authors and transcripts. Force rendering to show notes in standard viewers.</p>'+
+ dialog('Export document','<p>PDFN keeps your original file, typed notes, editable ink, authors and transcripts. Force rendering to show notes in standard viewers.</p>'+
  '<label>Note layout<select id="outLayout"><option value="saved">As placed in notebook</option><option value="inline">Split page</option><option value="side">Alongside</option></select></label>'+
  '<label class="opt"><input id="force" type="checkbox" checked> Force visible notes in PDFN</label>'+
- '<div class="actions">'+button('exportFile','Export PDFN','','solid','pdfn')+button('exportFile','Rendered PDF','','','render')+button('exportFile','Original PDF','','','original')+'</div>')
+ '<div class="actions">'+button('exportFile','Export PDFN','','solid','pdfn')+button('exportFile','Rendered PDF','','','render')+button('exportFile',notebook.source?'Original '+notebook.source.format.toUpperCase():'Original PDF','','','original')+'</div>')
  $('outLayout').value='saved'
 }
 
@@ -833,7 +992,15 @@ document.addEventListener('click',async e=>{
  case 'tab':tab=v;filter='';home();break
  case 'filter':filter=v;home();break
  case 'refresh':await refresh();break
- case 'settings':dialog('ChatGPT plan','<section id="account"></section><p>Usage counts toward your plan allowance or permitted credits. Sign out to remove local tokens. Saved answers and notes stay on this device.</p>');await account();break
+ case 'settings':await settings();break
+ case 'prefTab':showSection(v);break
+ case 'saveConfig':await saveConfig();break
+ case 'web':webDialog();break
+ case 'webGo':await webSearch();break
+ case 'webRead':await webRead(b,Number(v));break
+ case 'syncMenu':await syncMenu();break
+ case 'syncSetup':await settings('Sync');break
+ case 'syncRun':await syncRun(v);break
  case 'login':case 'logout':case 'status':await account(a,v);break
  case 'usage':await request(a,'');break
  case 'welcome':b.previousElementSibling.remove();b.remove();break
@@ -909,11 +1076,15 @@ document.addEventListener('click',async e=>{
  await writeExport(request,current.id,structuredClone(notebook),v,out)
  toast('Export complete');break}
  case 'importFile':{
- const {paper,data}=await importNotebook(request)
+ b.disabled=true
+ try{
+ const {paper}=await importNotebook(request)
  library[paper.id]=paper;put('library',library)
 
  tab='Library';filter='';home()
- await openPaper(paper,true);break}
+ await openPaper(paper,true)
+ }finally{b.disabled=false}
+ break}
  case 'mode':mode=v;tools();break
  case 'focus':{
  const focus=app.classList.toggle('focus')

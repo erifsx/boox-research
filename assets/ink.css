@@ -276,3 +276,23 @@ dialog[open]:has(#log){animation:none;border-left:1px solid #71897e;padding:16px
 @media(max-width:410px){
  .tools button{flex-direction:column;font-size:13px}
 }
+
+/* Configuration and article search */
+dialog:has(#preferences),dialog:has(#webResults){width:min(94%,760px);max-height:94dvh}
+#preferences nav{margin:18px 0 26px}
+#preferences [data-group]{min-height:280px}
+#preferences h3{font-size:24px}
+#preferences summary{font-weight:bold;color:var(--green);padding:12px 0;border-block:1px solid var(--line)}
+#preferences details{margin:10px 0}
+#preferences input,#preferences select{font-weight:400}
+#preferences label{font-weight:600}
+#preferences p{color:#40544c}
+.saveBar{position:sticky;bottom:-26px;background:var(--sheet);display:flex;gap:12px;justify-content:flex-end;padding:14px 0;border-top:1px solid var(--line);align-items:center;margin-top:20px}
+#configError{color:var(--red)}
+#webResults,#syncResult,.list .meta{overflow-wrap:anywhere}
+#syncResult{margin-top:22px;white-space:pre-line}
+#webQuery{margin:0}
+#webResults p{margin:10px 0}
+#addrow{gap:3px}
+#addrow button{font-size:15px}
+@media(max-width:620px){#addrow button{font-size:14px}#addrow button svg{display:none}}

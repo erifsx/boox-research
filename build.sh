@@ -5,10 +5,13 @@ bt=$sdk/android-15
 platform=$sdk/android-35/android.jar
 out=$(mktemp -d)
 mkdir "$out/classes"
-java -jar "$sdk/ecj.jar" -1.8 -proc:none -bootclasspath "$platform:$bt/core-lambda-stubs.jar" -d "$out/classes" Main.java Plan.java
-"$bt/d8" --min-api 30 --lib "$platform" --output "$out" "$out"/classes/io/erifsx/folioink/*.class
+libs=${LIBS:-/tmp/folio-network}
+bash tools/network.sh
+classpath=$(printf ':%s' "$libs"/*.jar)
+java -jar "$sdk/ecj.jar" -1.8 -proc:none -bootclasspath "$platform:$bt/core-lambda-stubs.jar" -classpath "${classpath#:}" -d "$out/classes" Main.java Plan.java Services.java Remote.java
+"$bt/d8" --min-api 30 --lib "$platform" --output "$out" "$out"/classes/io/erifsx/folioink/*.class "$libs"/*.jar
 "$bt/aapt" package -f -M AndroidManifest.xml -I "$platform" -A assets -S res -F "$out/base.apk"
-(cd "$out" && zip -q base.apk classes.dex)
+(cd "$out" && zip -q base.apk classes*.dex)
 "$bt/zipalign" -f 4 "$out/base.apk" "$out/aligned.apk"
 key=${KEYSTORE:-$out/folio-test.p12}
 export KEY_PASS=${KEY_PASS:-$(openssl rand -hex 20)}

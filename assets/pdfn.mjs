@@ -1,4 +1,4 @@
-// PDFN 1. A regular PDF plus two embedded files. Coordinates use the displayed crop box.
+// PDFN 1. A regular PDF plus two required attachments and an optional native source. Coordinates use the displayed crop box.
 const module=await import('./pdf-lib.min.js')
 const lib=module.default||globalThis.PDFLib
 const {PDFDocument,PDFName,PDFString,rgb,pushGraphicsState,popGraphicsState,rectangle,clip,endPath,concatTransformationMatrix}=lib
@@ -24,9 +24,9 @@ export function validate(data,count){
  }
  return data
 }
-function embed(doc,source,data){
+function embed(doc,source,data,native){
  const ctx=doc.context, names=[]
- for(const [filename,bytes,mime] of [[sourceName,source,'application/pdf'],[noteName,encoder.encode(JSON.stringify(data)),'application/json']]){
+ for(const [filename,bytes,mime] of [[sourceName,source,'application/pdf'],[noteName,encoder.encode(JSON.stringify(data)),'application/json'],...(native?[['source.bin',native,'application/octet-stream']]:[])]){
    const stream=ctx.register(ctx.stream(bytes,{Type:'EmbeddedFile',Subtype:name(mime),Params:{Size:bytes.length}}))
    const spec=ctx.register(ctx.obj({Type:'Filespec',F:PDFString.of(filename),UF:PDFString.of(filename),EF:{F:stream}}))
    names.push(PDFString.of(filename),spec)
@@ -47,7 +47,12 @@ export async function unpack(bytes){
  const original=read(sourceName)
  const data=JSON.parse(new TextDecoder().decode(read(noteName)))
  const inner=await PDFDocument.load(original,{updateMetadata:false})
- return {original,data:validate(data,inner.getPageCount())}
+ const result={original,data:validate(data,inner.getPageCount())}
+ if(data.source){
+   if(!['epub','mobi','html','htm','doc','docx','rtf'].includes(data.source.format))throw Error('Invalid document format')
+   result.source=read('source.bin')
+ }
+ return result
 }
 export function inkBottom(n){
  let bottom=0
@@ -197,7 +202,7 @@ async function draw(out,src,idx,notes,marks,font,placement){
  slice(a,H,shift)
  page.pushOperators(popGraphicsState())
 }
-export async function create(original,data,{layout='hidden',editable=true,fontBytes}={}){
+export async function create(original,data,{layout='hidden',editable=true,fontBytes,source}={}){
  if(!['saved','hidden','inline','side'].includes(layout))throw Error('Expected saved, inline, side or hidden')
  const src=await PDFDocument.load(original,{updateMetadata:false})
  validate(data,src.getPageCount())
@@ -221,7 +226,8 @@ export async function create(original,data,{layout='hidden',editable=true,fontBy
    if(idx===plain[next])out.addPage(pages[next++])
    else await draw(out,src,idx,notes,marks,font,n=>(layout==='saved'?(n.placement||data.layout):layout)==='side')
  }
- if(editable)embed(out,original,{...data,preview:layout})
+ if(editable&&data.source&&!source)throw Error('Native source missing')
+ if(editable)embed(out,original,{...data,preview:layout},source)
  out.setProducer('Folio Ink · PDFN 1')
  return out.save()
 }

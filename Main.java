@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.webkit.*;
 import android.net.Uri;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 import java.io.*;
 import java.net.*;
 import java.util.concurrent.*;
@@ -41,6 +43,14 @@ public class Main extends Activity {
                 String path=u.getPath().substring(1);
                 try {
                     if(u.toString().startsWith(BASE)){
+                        if(path.startsWith("transfer/")){
+                            String id=path.substring(9);
+                            if(!id.matches("[a-f0-9-]{36}"))throw new IOException("Invalid transfer");
+                            File tmp=new File(getCacheDir(),"incoming-"+id);
+                            InputStream in=new FileInputStream(tmp);
+                            tmp.delete();
+                            return new WebResourceResponse("application/octet-stream",null,in);
+                        }
                         if(path.equals("selected.pdfn")&&incoming!=null){
                             Uri selected=incoming;incoming=null;
                             return new WebResourceResponse("application/octet-stream",null,getContentResolver().openInputStream(selected));
@@ -68,7 +78,7 @@ public class Main extends Activity {
         if(!url.getProtocol().equals("https") || url.getUserInfo()!=null)throw new IOException("Use an HTTPS address");
         HttpURLConnection c=(HttpURLConnection)url.openConnection();
         try {
-            c.setRequestProperty("User-Agent","FolioInk/0.15 (personal arXiv reader)");
+            c.setRequestProperty("User-Agent","FolioInk/0.16 (personal arXiv reader)");
             c.setConnectTimeout(20000);
             c.setReadTimeout(60000);
             int status=c.getResponseCode();
@@ -138,7 +148,15 @@ public class Main extends Activity {
         if(result!=RESULT_OK||uri==null||!"content".equals(uri.getScheme())){
             bridge.reply(key,false,"File selection cancelled");return;
         }
-        if(code==62){incoming=uri;bridge.reply(key,true,"ready");return;}
+        if(code==62){
+            incoming=uri;
+            String name=uri.getLastPathSegment();
+            try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
+                if(c!=null&&c.moveToFirst())name=c.getString(0);
+            }catch(Exception ignored){}
+            bridge.reply(key,true,name==null?"book.pdfn":name);
+            return;
+        }
         queue.execute(()->{
             try{
                 output=getContentResolver().openOutputStream(uri,"wt");
@@ -156,6 +174,29 @@ public class Main extends Activity {
             catch(IOException ex){try{output.close();}finally{output=null;}throw ex;}
         }
         return "ok";
+    }
+    private String transfer(String op,String data)throws Exception{
+        String id=java.util.UUID.randomUUID().toString();
+        File temp=new File(getCacheDir(),"incoming-"+id);
+        try(FileOutputStream out=new FileOutputStream(temp)){
+            if(op.equals("article")){
+                URL url=new URL(data);
+                if(!url.getProtocol().equals("https")||url.getUserInfo()!=null||url.getHost().equals("appassets.androidplatform.net"))
+                    throw new IOException("Expected a public HTTPS link");
+                for(InetAddress addr:InetAddress.getAllByName(url.getHost()))
+                    if(addr.isAnyLocalAddress()||addr.isLoopbackAddress()||addr.isLinkLocalAddress()||addr.isSiteLocalAddress())
+                        throw new IOException("A public article address is required");
+                HttpURLConnection c=(HttpURLConnection)url.openConnection();
+                try{
+                    c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setInstanceFollowRedirects(false);
+                    if(c.getResponseCode()!=200)throw new IOException("Article returned HTTP "+c.getResponseCode());
+                    String type=String.valueOf(c.getContentType());
+                    if(!type.contains("html")&&!type.contains("application/pdf"))throw new IOException("Expected HTML or PDF");
+                    try(InputStream in=c.getInputStream()){Services.copy(in,out,25000000);}
+                }finally{c.disconnect();}
+            }else new Remote(plan.config(),new JSONObject(data),out).run();
+        }catch(Exception e){temp.delete();throw e;}
+        return id;
     }
     class Bridge {
         @JavascriptInterface public void request(int key,String op,String data){
@@ -180,9 +221,13 @@ public class Main extends Activity {
                     if(op.equals("search")||op.equals("related"))result=search(data,op.equals("related"));
                     else if(op.equals("pdf"))result=download(data);
                     else if(op.equals("chunk"))result=writeChunk(data);
+                    else if(op.equals("webSearch"))result=Services.search(plan.config(),data);
+                    else if(op.equals("remoteList"))result=new Remote(plan.config(),new JSONObject(data),null).run();
+                    else if(op.equals("remoteGet")||op.equals("article"))result=transfer(op,data);
                     else result=plan.run(op,data);
                     reply(key,true,result);
-                }catch(Exception ex){reply(key,false,ex.getMessage()==null?"Connection failed":ex.getMessage());}
+                }catch(LinkageError err){reply(key,false,"This device does not support the selected connection.");}
+                catch(Exception ex){reply(key,false,ex.getMessage()==null?"Connection failed":ex.getMessage());}
             });
         }
         void reply(int key,boolean ok,String value){

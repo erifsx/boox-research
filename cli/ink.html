@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Folio Ink · Handwriting</title>
+<style>
+*{box-sizing:border-box}body{max-width:1024px;padding:0 20px 40px;margin:auto;color:#172623;background:#fffefa;font:17px/1.5 system-ui}
+h1{font: bold 36px Georgia,serif;margin:0}header,footer{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:16px 0;position:sticky;top:0;background:#fffefa}
+button,textarea{font:inherit;border:1px solid #527566;padding:10px 16px;background:white;color:inherit;border-radius:10px}
+button{cursor:pointer}button:disabled{opacity:.5}#submit{margin-left:auto;background:#14584e;color:white}
+svg{border:1px solid #86a594;width:100%;display:block;touch-action:none;background:repeating-linear-gradient(white 0 47px,#cadbd0 47px 48px);stroke:#193f76;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;fill:none}
+textarea{width:100%;display:block;margin:8px 0}label{display:block;margin-top:18px}
+</style>
+<header><h1>Handwritten note</h1><button id="undo">Undo</button><button id="more">More room</button><button id="submit" disabled>Send to CLI</button></header>
+<svg id="pad" viewBox="0 0 1000 350" aria-label="Writing area"></svg>
+<label>Searchable text (optional)<textarea id="text" rows="3" placeholder="Type a transcript"></textarea></label>
+<p id="message" role="status">Draw with a pen, mouse or finger. The page expands as you write.</p>
+<script>
+const el=id=>document.getElementById(id),pad=el('pad'),strokes=[]
+let active=null,height=350,path
+function grow(){height=Math.min(99000,height+240);pad.setAttribute('viewBox','0 0 1000 '+height)}
+function draw(e){
+ const r=pad.getBoundingClientRect()
+ const x=Math.max(0,Math.min(1000,Math.round((e.clientX-r.left)*1000/r.width)))
+ const y=Math.max(0,Math.min(height,Math.round((e.clientY-r.top)*height/r.height)))
+ strokes.at(-1).push([x,y])
+ path.setAttribute('d','M'+strokes.at(-1).map(p=>p.join(' ')).join(' L')+' l0.1 0')
+ if(y>height-38)grow()
+}
+pad.onpointerdown=e=>{
+ if(active!==null||e.button!==0)return
+ active=e.pointerId
+ pad.setPointerCapture(active)
+ path=document.createElementNS('http://www.w3.org/2000/svg','path')
+ pad.append(path);strokes.push([]);draw(e)
+}
+pad.onpointermove=e=>{if(e.pointerId===active)draw(e)}
+pad.onlostpointercapture=pad.onpointercancel=pad.onpointerup=e=>{
+ if(active!==e.pointerId)return
+ active=null;el('submit').disabled=false
+}
+el('more').onclick=grow
+el('undo').onclick=()=>{
+ if(active!==null)return
+ strokes.pop();pad.lastElementChild?.remove();el('submit').disabled=!strokes.length
+}
+el('submit').onclick=async()=>{
+ if(active!==null)return
+ el('submit').disabled=true
+ try{
+   const reply=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:el('text').value,strokes})})
+   if(!reply.ok)throw Error()
+   el('message').textContent='Ink received. Check your terminal for the saved file.'
+   pad.style.pointerEvents='none';el('undo').disabled=el('more').disabled=el('text').disabled=true
+ }catch{el('message').textContent='Could not reach the CLI. Check your terminal.';el('submit').disabled=false}
+}
+</script></html>

@@ -3,3 +3,4 @@
 __pycache__/
 *.p12
 *.jks
+tools/node_modules/

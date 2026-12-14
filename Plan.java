@@ -238,8 +238,32 @@ final class Plan {
         }
         return false;
     }
-    synchronized String run(String op,String data)throws Exception{
+    synchronized JSONObject config()throws Exception{
         load();
+        JSONObject cfg=db.optJSONObject("config");
+        return cfg==null?new JSONObject():cfg;
+    }
+    synchronized String run(String op,String data)throws Exception{
+        JSONObject cfg=config();
+        if(op.equals("config"))return Services.masked(cfg).toString();
+        if(op.equals("configure")){
+            db.put("config",Services.merge(cfg,new JSONObject(data)));
+            save();
+            return "saved";
+        }
+        String provider=cfg.optString("provider","plan");
+        if(!provider.equals("plan")&&!op.equals("planStatus")){
+            String label=provider.equals("claude")?"Claude API":"OpenAI-compatible API";
+            if(op.equals("status"))return new JSONObject().put("active",provider).put("api",true)
+              .put("accounts",new JSONArray().put(new JSONObject().put("id",provider).put("label",label))).toString();
+            if(op.equals("models")){
+                String model=cfg.optString(provider+"Model");
+                check(!model.isEmpty(),"Set the API model in Settings");
+                return new JSONArray().put(new JSONObject().put("name",label+" · "+model).put("slug",model)).toString();
+            }
+            if(op.equals("generate"))return Services.generate(cfg,new JSONObject(data));
+        }
+        if(op.equals("planStatus"))op="status";
         JSONObject accounts=db.getJSONObject("accounts");
         String client=db.optString("active","");
         JSONObject record=accounts.optJSONObject(client);

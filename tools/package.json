@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "@lingo-reader/mobi-parser": "^0.4.7",
+    "cfb": "^1.2.2",
+    "esbuild": "^0.25.12",
+    "fflate": "^0.8.2",
+    "htmlparser2": "^10.1.0"
+  }
+}

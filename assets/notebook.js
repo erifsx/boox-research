@@ -1,3 +1,4 @@
+import {convert} from './documents.mjs'
 import {blank,create,unpack,inkBottom} from './pdfn.mjs'
 const db=new Promise((resolve,reject)=>{
  const req=indexedDB.open('FolioPDFN',1)
@@ -33,14 +34,17 @@ export async function ensureNotebook(p){
  await record(p.id,data)
  return data
 }
-export async function importNotebook(request){
- await request('pick','')
- const bytes=await read('selected.pdfn')
- const {data}=await unpack(bytes)
+export async function importNotebook(request,file=null){
+ const name=file?.name||await request('pick','')||'book.pdfn'
+ const bytes=file?.bytes||await read('selected.pdfn')
+ const converted=await convert(bytes,name==='ready'?'book.pdfn':name,()=>read('note.ttf'))
+ const {data,original,source}=converted
+ if(file?.url)data.paper={...data.paper,title:file.title,url:file.url}
+ const base=name.toLowerCase().endsWith('.pdfn')?bytes:await create(original,data,{source})
  const meta=data.paper||{}
  const id='pdfn-'+crypto.randomUUID()
- const paper={id,title:String(meta.title||'Imported paper'),authors:String(meta.authors||'PDFN import'),date:new Date().toISOString(),cat:'PDFN',cats:['PDFN'],summary:String(meta.summary||'Imported with editable notes.')}
- await record('base:'+id,bytes)
+ const paper={id,title:String(meta.title||'Imported paper'),authors:String(meta.authors||'PDFN import'),date:new Date().toISOString(),url:String(meta.url||''),cat:data.source?.format?.toUpperCase()||'PDFN',cats:[data.source?.format?.toUpperCase()||'PDFN'],summary:String(meta.summary||'Imported with editable notes.')}
+ await record('base:'+id,base)
  await record(id,data)
  return {paper,data}
 }
@@ -48,9 +52,10 @@ export function saveNotes(id,data){
  return record(id,data).catch(()=>alert('Could not save PDFN changes. Check available storage and export before closing.'))
 }
 export async function writeExport(request,id,data,type,layout){
- const source=await original(id)
- const filename=id.replaceAll('/','_')+(type==='original'?'.pdf':type==='render'?'-notes.pdf':'.pdfn')
- const bytes=type==='original'?source:await create(source,data,{layout,editable:type==='pdfn',fontBytes:()=>read('note.ttf')})
+ const {original:pdf,source}=id.startsWith('pdfn-')?await unpack(await record('base:'+id)):{original:await original(id)}
+ const stem=data.source?String(data.source.name).replace(/\.[^.]+$/,'').replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,90):id.replaceAll('/','_')
+ const filename=(stem||'document')+(type==='original'?'.'+(data.source?.format||'pdf'):type==='render'?'-notes.pdf':'.pdfn')
+ const bytes=type==='original'?(source||pdf):await create(pdf,data,{source,layout,editable:type==='pdfn',fontBytes:()=>read('note.ttf')})
  await request('export',filename)
  for(let i=0;i<bytes.length;i+=49152){
    const part=bytes.subarray(i,i+49152)
@@ -78,7 +83,7 @@ export function handwriting(note){
 }
 export async function recognize(request,note){
  const state=JSON.parse(await request('status',''))
- if(!state.active)throw Error('Connect your ChatGPT plan in settings or type the transcript.')
+ if(!state.active)throw Error('Configure AI in Settings or type the transcript.')
  const models=JSON.parse(await request('models',''))
  const pref=JSON.parse(localStorage.getItem('model:'+state.active)||'null')
  const model=models.find(m=>m.slug===pref)||models[0]

@@ -116,7 +116,7 @@ with sync_playwright() as pw:
     export('Rendered PDF')
     click('Back')
     click('Library')
-    click('Import PDFN')
+    click('Import file')
     p.wait_for_selector('.noteText',timeout=30000)
     assert 'recurrence' in p.locator('.noteText').inner_text()
     assert p.locator('.writingPad path').count()>10
@@ -205,7 +205,7 @@ with sync_playwright() as pw:
     cli('add',first,selected,'1','0.51','inline','Sam Lee','Compare the cost of attention with recurrence in Table 1.')
     click('Back')
     click('Library')
-    click('Import PDFN')
+    click('Import file')
     p.wait_for_selector('.noteBody .noteText')
     assert 'parallel' in p.locator('.noteColumn .noteText').inner_text()
     p.locator('#viewport').evaluate('v=>v.scrollTop=0')

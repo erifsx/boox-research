@@ -1,4 +1,4 @@
-# Folio Ink 0.15
+# Folio Ink 0.16
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
 
@@ -6,7 +6,13 @@ An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 o
 
 ## Screenshots
 
-Portrait renders of the bundled interface in Chromium at 1860 × 2480. The briefing uses an arXiv response captured during testing. Actual e-paper colors and refresh behavior will differ.
+Android 16 tablet screenshots from 0.16
+
+| [Author](docs/settings.png) | [AI](docs/providers.png) | [Search](docs/web.png) | [Sync](docs/sync.png) | [Imported HTML](docs/html-notes.png) |
+|---|---|---|---|---|
+| ![Profile](docs/settings.png) | ![Provider](docs/providers.png) | ![Web](docs/web.png) | ![Sources](docs/sync.png) | ![Note](docs/html-notes.png) |
+
+Earlier portrait renders of the bundled interface in Chromium at 1860 × 2480. The briefing uses an arXiv response captured during testing. Actual e-paper colors and refresh behavior will differ.
 
 | Research briefing | Reading and annotation | Offline library |
 | --- | --- | --- |
@@ -14,16 +20,42 @@ Portrait renders of the bundled interface in Chromium at 1860 × 2480. The brief
 
 ## Try it
 
-1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.15/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `9d3823219e487e43725519582a277b33b002cb7741423b6797b86ed5367aa997`.
+1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.16/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `b96d0a388b1d757a9312317a29eb691a58265d541b5dbcf0e21f7de4d7539c43`.
 2. The sample edition starts with three older papers. Tap Refresh to fetch up to 40 newest submissions across the selected topics. Tap + Topics to replace the AI, language and machine learning categories with your categories or search phrases. Topics are combined with OR. Filters apply within this batch. arXiv updates on its own publication schedule.
 3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. At **Fit width** in **Pan** or **Read only**, tap the right edge or swipe left to advance. Tap the left edge or swipe right to go back. Use one finger on the paper. The outer 10% on each side accepts taps (48–96 CSS pixels). Vertical swipes scroll. When zoomed in, drag to pan in either direction. Page gestures are disabled while editing or using annotation tools. Use the footer menu to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes the last stroke on that page. **Notebook → Note** stores one editable page note. Tap **Read only** to hide the tools and prevent accidental edits. Tap **Show tools** to resume writing.
 4. New downloads get a PDFN notebook automatically. Existing downloads convert on opening. Keep exported backups because uninstalling or clearing app storage removes the library and edits. Large papers can exceed device memory. The download cap is 100 MB. The reader uses WebView ink without native Boox pen acceleration.
+
+## Books, articles and Word documents
+
+Use **Library → Import file** for PDF, PDFN, EPUB, MOBI, HTML/HTM, RTF, DOC or DOCX. The app and [desktop CLI](PDFN.md#desktop-cli) convert non-PDF inputs locally into paginated text for reading, chat, handwritten notes and typed notes. PDFN also keeps the exact native file. **Export → Original** recovers it. Choose rendered PDF to share visible annotations or PDFN to keep editing.
+
+Use unencrypted, DRM-free files. Conversion targets EPUB spine text, MOBI books, static HTML, standard RTF text, Word 97–2003 documents and the DOCX main body. Images, formulas, tables, typography and page breaks may change or disappear. The bundled font covers Latin, Greek and Cyrillic. Limits include 100 MB input, 48 MB expanded markup and eight million characters. Large files may exhaust tablet memory earlier.
+
+## Settings and web search
+
+Open the sliders at the top right to set your note author name and transcription preference. Changing AI provider disables automatic transcription until you enable it again.
+
+- **ChatGPT** uses browser sign-in as described below.
+- **Claude** uses an Anthropic API key and Messages model ID.
+- **OpenAI-compatible** uses a Chat Completions model ID, key and HTTPS API base such as `https://api.openai.com/v1`. Omit the final `/chat/completions`.
+
+The selected service receives prompts, relevant excerpts and conversation context for AI requests. Ink transcription sends an image and requires a vision model. API billing is separate from ChatGPT. Use trusted endpoints. Android Keystore protects stored credentials. Re-enter secrets when changing endpoints.
+
+Choose **SearXNG** with a trusted HTTPS instance that enables JSON search, or enter a **Tavily** API key. Save settings. Use **Web search** from the briefing or chat to search and save articles or add them to the conversation. Search queries go to the selected search service. Paste a direct HTTPS URL without a search provider to fetch static HTML or a PDF up to 25 MB. Use the final URL since redirects are blocked. Login walls and JavaScript-only pages may prevent extraction. arXiv search remains separate.
+
+## Import from a server
+
+Configure one location per protocol in Settings. Use **Library → Sync** and select a protocol to import supported files directly in that folder. Sync is manual, one-way and nonrecursive. Unchanged files are skipped. A changed remote version becomes another local copy, preserving your annotations. Detection uses location, name, size and modification time or S3 ETag. Changes with identical metadata can be missed. There are no uploads, background jobs, deletion propagation or merges.
+
+- **SMB** uses a host, share, folder, username, password and optional domain. Use a trusted network or VPN. SMB signing protects integrity but does not encrypt file contents.
+- **SFTP** uses password authentication. Verify the host public key independently and enter its algorithm and base64 key, for example `ssh-ed25519 AAAA…`, without a hostname or comment.
+- **S3** uses region, bucket, access key, secret, optional session token and optional folder prefix. Grant ListBucket and GetObject for the intended location. Custom HTTPS endpoints must support path-style requests and AWS Signature Version 4.
 
 ## PDFN notebooks
 
 Choose **Text note**, tap a point on the page and type. Use **Done** or **Finish in margin**, then **Edit text** to revise. These notes are searchable and need no pen, transcription or network access. [See typed notes](docs/TextNotes.png).
 
-On desktop, the [PDFN CLI](PDFN.md#desktop-cli) can add or edit text-only notes. For example, to add a margin note halfway down page 2 of an exported notebook, run the following from the extracted CLI folder.
+On desktop, the [PDFN CLI](PDFN.md#desktop-cli) can capture [handwriting](docs/DesktopInk.png) and add or edit typed notes. For example, to add a margin note halfway down page 2 of an exported notebook, run the following from the extracted CLI folder.
 
 ```sh
 node cli/pdfn.mjs add book.pdfn updated.pdfn 2 0.5 side "Sam Lee" "Check the baseline."
@@ -35,11 +67,11 @@ In the margin, choose **Small**, **Medium** (default) or **Large** under **Handw
 
 Exports default to **As placed in notebook**. You can also force all notes to appear inline or alongside for a particular export. [See a mixed layout](docs/Mixed.png).
 
-Use **Notebook → Author** to change the display name or turn on automatic transcription when you tap Done. This sends the handwriting image to your connected ChatGPT plan. Without that setting, choose **Transcribe ink** for one note or type the transcript locally. Review recognition errors before relying on search. Manually edited text is retained until you explicitly transcribe again. **Notebook → Find notes** searches author names and text in the current document. Ink remains editable independently.
+Use **Notebook → Author** to change the display name or turn on automatic transcription when you tap Done. This sends the handwriting image to your selected AI provider. Without that setting, choose **Transcribe ink** for one note or type the transcript locally. Review recognition errors before relying on search. Manually edited text is retained until you explicitly transcribe again. **Notebook → Find notes** searches author names and text in the current document. Ink remains editable independently.
 
-Use **Export** to choose the exact original, editable PDFN or a rendered PDF. **Force visible notes in PDFN** is on by default. Turn it off to leave ordinary viewer pages unmarked while keeping notes embedded. **Library → Import PDFN** opens an independent editable copy. Notes by another author have a **Reply** action which inserts a separate note at the same point. Author names are self-reported. There is no online sharing or synchronization.
+Use **Export** to choose the exact original, editable PDFN or a rendered PDF. **Force visible notes in PDFN** is on by default. Turn it off to leave ordinary viewer pages unmarked while keeping notes embedded. **Library → Import file** opens an independent editable copy. Notes by another author have a **Reply** action which inserts a separate note at the same point. Author names are self-reported. Sync imports separate copies. It does not merge annotations.
 
-[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.15/pdfn-cli.zip) · [Format and command reference](PDFN.md)
+[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.16/pdfn-cli.zip) · [Format and command reference](PDFN.md)
 
 | Growing writing area | Inline | Alongside | Two authors |
 |---|---|---|---|
@@ -51,7 +83,7 @@ Folio Ink, the PDFN implementation and CLI are open source under [Apache 2.0](LI
 
 ## AI on the Boox
 
-Install v0.15 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
+Install v0.16 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
 
 1. Open the sliders in the top right or choose **Summarize with AI** or **Paper chat** on a paper.
 2. Tap **Continue with ChatGPT**, complete authorization in your system browser and allow ChatGPT plan usage. Return to Folio Ink after the browser callback. If Android stopped the app, start sign-in again. Use the saved account button for later sign-ins.
@@ -119,9 +151,13 @@ curl -fSL https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.39.0/ecj-3.
 bash build.sh
 ```
 
+The build fetches pinned Maven dependencies using tools/network.sh and verifies network.lock hashes. The parser bundle is checked in. To rebuild it with npm and esbuild, run `bash tools/parsers.sh`.
+
 Set KEYSTORE and KEY_PASS to reuse your own signing key for future builds. The default generates a temporary test key. A build signed with a different key cannot update the published APK in place. Signing secrets are excluded from source. Bundled PDF.js 4.10.38 is distributed under the Apache 2.0 license in assets/PDFJS-LICENSE.txt.
 
 ## Checks
+
+The [Android 16 emulator workflow](https://github.com/erifsx/boox-research/actions/runs/49326958636) installs the signed release candidate on a clean tablet. Its [UI script](https://github.com/erifsx/boox-research/blob/97fe685/qa/expanded.py) covers author settings, HTML import, typed margin notes, native export and saving a public URL. The [SMB integration run](https://github.com/erifsx/boox-research/actions/runs/49325436768) exercises signed file access against a temporary Samba share on Linux. Paid provider accounts, personal storage servers and physical Boox hardware still need testing.
 
 With Python Playwright and /usr/bin/chromium installed, run `python3 test_ui.py /path/to/1706.03762.pdf /path/to/output` using the PDF from https://arxiv.org/pdf/1706.03762. An optional third argument accepts an arXiv Atom response for the starter topics. The UI test simulates the Android bridge. Real-device Android behavior, Boox pen latency and external browser sign-in remain unverified.
 
@@ -134,3 +170,5 @@ To exercise the optional multi-paper UI test, append three fixture paths after t
 Run `node test_history.mjs` to check chat deletion boundaries and active thread selection.
 
 Run `node test_pdfn.mjs` for file validation, rotation and layout checks. Run `python3 test_pdfn.py /path/to/1706.03762.pdf /tmp/ink-output` for the reader and export tests with simulated Android storage access and transcription. Package the standalone CLI with `bash cli/package.sh /tmp/pdfn-cli.zip`.
+
+Run `bash test_services.sh` for provider and credential checks. Supply sample.doc, sample.docx, sample.epub, sample.mobi, sample.rtf and sample.html in one folder and run `bash test_documents.sh /path/to/folder` with Poppler installed for CLI round trips. Run `python3 test_imports.py /path/to/folder /tmp/import-results` for browser integration with simulated services and `python3 test_draw.py book.pdfn /tmp/pad.png` to check the CLI drawing pad.
