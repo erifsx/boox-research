@@ -1,8 +1,12 @@
+# Handwriting review · 0.22
+
+A three-second pause starts recognition automatically. Closing the pad leaves the timer running. The transcript updates in place so the page and pen position stay stable. Manual corrections take priority over pending results. The profile and notebook both offer local recognition for readers who want to keep ink on the device.
+
 # Note input review · 0.21
 
 Selecting a passage used to give the keyboard first billing and ask for an input method every time. A single **Add note** action now opens a lined writing area by default. The pen or type icon reflects the saved choice. The same preference is available from the profile and the notebook.
 
-Replies use the current reader’s choice. Opening an existing note preserves its original editor. Transcription remains a separate opt-in so choosing handwriting alone never sends an image to an AI provider.
+Replies use the current reader’s choice. Opening an existing note preserves its original editor. Version 0.21 used a separate transcription opt-in.
 
 [Handwriting](docs/reader/Writing.png) · [Note preferences](docs/reader/Preferences.png)
 

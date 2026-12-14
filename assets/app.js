@@ -1,3 +1,4 @@
+import {append,checkpoint} from './ink-recognition.js'
 import {reflow} from './notebook.js'
 import {appearance} from './documents.mjs'
 import {palette,pdfWords,anchor,attach as attachHighlight,selection} from './passages.mjs'
@@ -64,7 +65,7 @@ async function settings(section='Profile'){
  }).join('')
  dialog('Settings','<div id="preferences"><nav>'+['Profile','AI','Web','Sync'].map(t=>button('prefTab',t,'',t===section?'active':'',t)).join('')+'</nav>'+
  group('Profile','<h3>Note author</h3>'+field('noteAuthor','Display name','Your name','text',author())+
- noteInputPreference()+'<label class="opt"><input type="checkbox" id="transcribeAuto" '+(get('autoText',false)?'checked':'')+'>Transcribe handwriting on Done</label><p>This sends an image of the note to the selected AI provider. A vision model is required.</p>')+
+ noteInputPreference())+
  group('AI','<h3>AI provider</h3>'+select('provider','Use for chat, summaries and transcription',{plan:'ChatGPT subscription',claude:'Claude API',open:'OpenAI-compatible API'})+
  '<p>Requests include relevant document excerpts and conversation history. API providers may bill separately.</p>'+
  '<div data-provider="plan"><section id="account"></section></div>'+
@@ -80,7 +81,6 @@ async function settings(section='Profile'){
    const update=()=>panel.querySelectorAll('[data-'+id+']').forEach(el=>el.hidden=el.dataset[id]!==$(id).value)
    $(id).onchange=()=>{
     update()
-    if(id==='provider')$('transcribeAuto').checked=false
   }
   update()
  }
@@ -95,7 +95,7 @@ function showSection(section){
 async function saveConfig(){
  const values={}
  for(const el of $('preferences').querySelectorAll('input,select')){
-   if(['noteAuthor','transcribeAuto','textOnlyNotes'].includes(el.id)||el.closest('#account'))continue
+   if(['noteAuthor','localInk','textOnlyNotes'].includes(el.id)||el.closest('#account'))continue
    values[el.id]=el.type==='checkbox'?el.checked:el.type==='password'?el.value:el.value.trim()
  }
  try{
@@ -106,7 +106,6 @@ async function saveConfig(){
    await request('configure',JSON.stringify(values))
    put('pdfnAuthor',$('noteAuthor').value.trim().slice(0,64))
    saveNoteInput()
-   put('autoText',$('transcribeAuto').checked)
    panel.close();toast('Settings saved')
  }catch(e){$('configError').textContent=e.message}
 }
@@ -592,9 +591,14 @@ const persist=()=>saveNotes(current.id,notebook)
 const textOnly=()=>get('textOnlyNotes',false)===true
 function noteInputPreference(){
  return '<label class="opt"><input type="checkbox" id="textOnlyNotes" '+(textOnly()?'checked':'')+'>Text-only notes</label>'+
- '<p>New notes and replies use handwriting unless you turn this on. Existing notes keep their format.</p>'
+ '<p>New notes and replies use handwriting unless you turn this on. Existing notes keep their format.</p>'+
+ '<label class="opt"><input type="checkbox" id="localInk" '+(get('localInk',false)?'checked':'')+'>Keep handwriting on this device</label>'+
+ '<p>After a 3-second pause, new ink goes to your connected AI provider for transcription. With this setting on or no provider available, the reader uses offline English recognition.</p>'
 }
-function saveNoteInput(){put('textOnlyNotes',$('textOnlyNotes').checked)}
+function saveNoteInput(){
+ put('textOnlyNotes',$('textOnlyNotes').checked)
+ put('localInk',$('localInk').checked)
+}
 const author=()=>get('pdfnAuthor','')
 const noteAt=id=>notebook.notes.find(n=>n.id===id)
 function captureLegacy(data,id,count){
@@ -616,8 +620,7 @@ function captureLegacy(data,id,count){
 }
 function identity(insert=''){
  dialog('Note preferences','<label>Display name<input id="author" maxlength="64" value="'+esc(author())+'" placeholder="Your name"></label>'+
- noteInputPreference()+'<label class="opt"><input type="checkbox" id="autoText" '+(get('autoText',false)?'checked':'')+'> Transcribe handwriting when I tap Done</label>'+
- '<p>Transcription sends an image of the ink in this note to your selected AI provider. Your PDF stays on the device. You can edit the text yourself at any time.</p>'+
+ noteInputPreference()+
  button('setAuthor','Save preferences','','solid',insert))
 }
 let selected=null,reflowing=false
@@ -784,7 +787,7 @@ function typography(){
      const result=await reflow(current.id,notebook,style,page)
      const next=await pdfjs.getDocument({data:result.bytes,isEvalSupported:false}).promise
      const old=doc
-     doc=next;notebook=result.data;page=result.page
+     doc=next;notebook=result.data;bindInk(current.id,notebook);page=result.page
      put('pages'+current.id,doc.numPages)
      old.destroy()
      await render()
@@ -815,7 +818,7 @@ function noteBlock(n){
    '<div class="row">'+button('placement',inMargin(n)?'Show inline':'Show in margin','','',n.id)+button('editInk',author()&&n.author!==author()?'Reply':typed?'Edit text':'Expand',typed?'':'plus','flat',n.id)+'</div>')+'</div>'+
   (typed?'':'<svg class="writingPad" xmlns="http://www.w3.org/2000/svg" aria-label="Handwriting"></svg>')+
   (editing?'<label>'+(typed?'Text note':'Searchable text')+'<textarea id="transcript" rows="'+(typed?4:2)+'" placeholder="'+(typed?'Type your note…':'Type or correct the transcript')+'">'+esc(n.text)+'</textarea></label>'+
-    '<div class="actions">'+(typed?'':button('transcribe','Transcribe ink','spark')+button('moreInk','More room','plus','flat'))+button('deleteInk','Delete note','','flat danger')+'</div>':
+    '<div class="actions">'+(typed?'':button('moreInk','More room','plus','flat'))+button('deleteInk','Delete note','','flat danger')+'</div>':
     '<div class="noteText">'+esc(n.text)+'</div>')
  if(!editing){
    const actions=block.querySelector('.row .row')
@@ -873,7 +876,12 @@ function noteBlock(n){
  size()
  if(!editing)return block
  const transcript=block.querySelector('textarea')
- transcript.oninput=()=>{n.text=transcript.value;n.manual=!!n.text;persist()}
+ transcript.oninput=()=>{
+   stopInk(current.id,n)
+   n.text=transcript.value;n.manual=true;n.dirty=false
+   n.transcribedStrokes=n.strokes.length
+   persist()
+ }
  let active=null,path,stroke
  function point(e){
    const r=pad.getBoundingClientRect()
@@ -885,13 +893,15 @@ function noteBlock(n){
  }
  pad.onpointerdown=e=>{
    if(active!==null||e.width>28||e.button!==0)return
+   stopInk(current.id,n)
+   n.transcribedStrokes=checkpoint(n)
    active=e.pointerId;pad.setPointerCapture(active)
    stroke=[];path=pathFor(stroke);n.strokes.push(stroke);point(e)
  }
  pad.onpointermove=e=>{if(active===e.pointerId)point(e)}
  pad.onlostpointercapture=pad.onpointercancel=pad.onpointerup=e=>{
    if(active!==e.pointerId)return
-   active=null;n.dirty=true;persist()
+   active=null;scheduleInk(n);persist()
    if(e.clientY>$('viewport').getBoundingClientRect().bottom-60)$('viewport').scrollBy(0,120)
  }
  block.querySelector('[data-a=moreInk]').onclick=()=>{
@@ -900,7 +910,10 @@ function noteBlock(n){
  }
  block.querySelector('[data-a=inkUndo]').onclick=()=>{
    if(active!==null||!n.strokes.length)return
-   n.strokes.pop();pad.lastElementChild?.remove();n.dirty=true;persist()
+   const count=checkpoint(n)
+   n.strokes.pop();pad.lastElementChild?.remove()
+   n.transcribedStrokes=Math.min(count,n.strokes.length)
+   scheduleInk(n);persist()
  }
  return block
 }
@@ -966,29 +979,53 @@ function paintSlices(){
    for(const layer of [$('paper'),$('marks')])ctx.drawImage(layer,0,from,el.width,el.height,0,0,el.width,el.height)
  }
 }
-async function finishInk(force=false,approved=false){
+// Each document/note owns its timer. Done only closes the editor.
+const inkJobs=new Map()
+function stopInk(id,n){
+ const key=id+':'+n.id
+ clearTimeout(inkJobs.get(key)?.timer)
+ inkJobs.delete(key)
+}
+function bindInk(id,data){
+ for(const job of inkJobs.values())if(job.id===id)job.data=data
+}
+function scheduleInk(n){
+ const id=current.id,key=id+':'+n.id,from=checkpoint(n)
+ stopInk(id,n)
+ n.dirty=from<n.strokes.length
+ if(!n.dirty)return
+ const job={id,data:notebook}
+ inkJobs.set(key,job)
+ const valid=()=>inkJobs.get(key)===job
+ job.timer=setTimeout(async()=>{
+   try{
+     const strokes=n.strokes.slice(from)
+     const text=await recognize(request,strokes,valid)
+     while(valid()&&reflowing)await new Promise(r=>setTimeout(r,100))
+     if(!valid()||!text)return
+     const live=job.data.notes.find(item=>item.id===n.id)
+     if(!live||checkpoint(live)!==from||live.strokes.length!==from+strokes.length)return
+     append(live,from,text)
+     if(current?.id===id){
+       const block=Array.from(app.querySelectorAll('.inkNote')).find(b=>b.dataset.note===n.id)
+       const field=block?.querySelector('textarea')
+       const label=block?.querySelector('.noteText')
+       if(field)field.value=live.text
+       if(label)label.textContent=live.text
+     }
+     await saveNotes(id,job.data)
+   }catch(e){
+     if(valid()&&current?.id===id)toast('Ink saved. Transcription unavailable.')
+   }finally{if(valid())inkJobs.delete(key)}
+ },3000)
+}
+async function finishInk(){
  const n=noteAt(editor)
  if(!n)return
- const data=notebook,id=current.id
- const auto=get('autoText',false)
- if(force&&!approved&&(!auto||n.manual)){
-   dialog('Transcribe handwriting?','<p>Send an image of this note to your selected AI provider. This replaces the transcript, keeping your original ink.</p>'+button('approveInk','Send note','','solid'))
-   return
- }
- if(n.strokes.length&&(force||(auto&&n.dirty&&!n.manual))){
-   const old=JSON.stringify(n.strokes),prior=n.text
-   toast('Transcribing handwriting…')
-   try{
-     const text=await recognize(request,n)
-     if(old!==JSON.stringify(n.strokes)||prior!==n.text||!data.notes.includes(n))return
-     n.text=text;n.manual=false;n.dirty=false
-     if(editor===n.id&&$('transcript'))$('transcript').value=text
-     toast('Transcribed. Check the text for errors.')
-   }catch(e){toast('Ink saved. '+e.message)}
- }
- await saveNotes(id,data)
- if(!data.source&&n.id==='legacy-'+n.page)put(id+'#'+n.page+'note',n.text)
- if(!force&&editor===n.id&&current?.id===id){editor=null;composeSheet(n.id)}
+ const id=current.id
+ if(!notebook.source&&n.id==='legacy-'+n.page)put(id+'#'+n.page+'note',n.text)
+ editor=null;composeSheet(n.id)
+ await persist()
 }
 function searchNotes(){
  dialog('Notes in this paper','<input id="findNote" type="search" placeholder="Search text or author"><div id="noteHits"></div>')
@@ -1014,7 +1051,7 @@ async function openPaper(p,read){
  try{
  toast(library[p.id]?'Opening…':'Downloading PDF…')
  if(!p.id.startsWith('pdfn-'))await request('pdf',p.id)
- notebook=await ensureNotebook(p)
+ notebook=await ensureNotebook(p);bindInk(p.id,notebook)
  library[p.id]=p;put('library',library)
  if(!read){home();toast('Saved for offline reading');return}
  doc=await pdfjs.getDocument(await pdfOptions(p.id)).promise
@@ -1332,17 +1369,16 @@ document.addEventListener('click',async e=>{
  case 'setAuthor':{
  const name=$('author').value.trim()
  if(!name){$('author').focus();return}
- saveNoteInput();put('pdfnAuthor',name);put('autoText',$('autoText').checked);panel.close()
+ saveNoteInput();put('pdfnAuthor',name);panel.close()
  if(current){editor=null;mode='Pan';tools();composeSheet();if(v==='insert')startInline();else if(v.startsWith('edit:'))editNote(noteAt(v.slice(5)))}
  break}
  case 'editInk':editNote(noteAt(v));break
  case 'placement':togglePlacement(noteAt(v));composeSheet(v);break
  case 'placeDone':togglePlacement(noteAt(v));await finishInk();break
  case 'finishInk':await finishInk();break
- case 'transcribe':await finishInk(true);break
- case 'approveInk':panel.close();await finishInk(true,true);break
  case 'deleteInk':dialog('Delete this note?', '<p>Remove this note and its contents from this copy.</p>'+button('eraseInk','Delete note','','erase',editor));break
  case 'eraseInk':
+ stopInk(current.id,noteAt(v))
  panel.close()
  if(v==='legacy-'+page)localStorage.removeItem(markKey()+'note')
  notebook.notes=notebook.notes.filter(n=>n.id!==v);editor=null;persist();tools();composeSheet();break

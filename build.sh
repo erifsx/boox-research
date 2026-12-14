@@ -7,11 +7,12 @@ out=$(mktemp -d)
 mkdir "$out/classes"
 libs=${LIBS:-/tmp/folio-network}
 bash tools/network.sh
+bash tools/ocr.sh "$out"
 classpath=$(printf ':%s' "$libs"/*.jar)
-java -jar "$sdk/ecj.jar" -1.8 -proc:none -bootclasspath "$platform:$bt/core-lambda-stubs.jar" -classpath "${classpath#:}" -d "$out/classes" Main.java Plan.java Services.java Remote.java Frontlight.java
-"$bt/d8" --min-api 30 --lib "$platform" --output "$out" "$out"/classes/io/erifsx/folioink/*.class "$libs"/*.jar
+java -jar "$sdk/ecj.jar" -1.8 -proc:none -bootclasspath "$platform:$bt/core-lambda-stubs.jar" -classpath "$out/classes.jar:${classpath#:}" -d "$out/classes" Main.java OfflineInk.java Plan.java Services.java Remote.java Frontlight.java
+"$bt/d8" --min-api 30 --lib "$platform" --output "$out" "$out"/classes/io/erifsx/folioink/*.class "$libs"/*.jar "$out/classes.jar"
 "$bt/aapt" package -f -M AndroidManifest.xml -I "$platform" -A assets -S res -F "$out/base.apk"
-(cd "$out" && zip -q base.apk classes*.dex)
+(cd "$out" && zip -qr base.apk classes*.dex lib)
 "$bt/zipalign" -f 4 "$out/base.apk" "$out/aligned.apk"
 key=${KEYSTORE:-$out/folio-test.p12}
 export KEY_PASS=${KEY_PASS:-$(openssl rand -hex 20)}

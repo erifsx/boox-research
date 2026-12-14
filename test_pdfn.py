@@ -51,10 +51,59 @@ with sync_playwright() as pw:
     p.mouse.click(380,box['y']+box['height']*.47)
     click('Add note')
     p.locator('#author').fill('Alex Chen')
-    p.locator('#autoText').check()
+    assert not p.locator('#localInk').is_checked()
     click('Save preferences')
     p.wait_for_selector('.writingPad')
     p.wait_for_timeout(250)
+    if '--timing' in sys.argv:
+        p.evaluate('''()=>{
+          window.calls=[]
+          const base=Ink.request
+          document.addEventListener('pointerup',e=>{if(e.target.closest('.writingPad'))window.up=performance.now()},true)
+          Ink.request=(k,op,data)=>{
+            if(op==='status'&&window.signedOut)return reply(k,true,'{}')
+            if(op==='generate'||op==='offlineInk'){
+              calls.push({op,delay:performance.now()-up})
+              if(window.hold){window.resume=()=>reply(k,true,'stale');return}
+              if(op==='generate'&&window.failed)return reply(k,false,'Unavailable')
+              return reply(k,true,op==='generate'?'new':'local')
+            }
+            base(k,op,data)
+          }
+        }''')
+        field=p.locator('#transcript')
+        draw([(32,20),(38,42)])
+        p.wait_for_timeout(1500)
+        draw([(50,32),(72,35)])
+        p.wait_for_timeout(1800)
+        assert p.evaluate('calls.length')==0
+        p.wait_for_function("()=>calls.length===1")
+        assert field.input_value()=='new'
+        field.fill('Corrected.')
+        draw([(118,27),(135,55)])
+        click('Done')
+        p.wait_for_function("()=>document.querySelector('.noteText')?.textContent==='Corrected. new'")
+        click('Expand')
+        p.wait_for_timeout(400)
+        p.evaluate('window.hold=true')
+        draw([(155,30),(161,49)])
+        p.wait_for_function('()=>window.resume!==undefined')
+        field.fill('Correction while waiting.')
+        p.evaluate('resume();window.hold=false;window.signedOut=true')
+        assert field.input_value()=='Correction while waiting.'
+        draw([(192,36),(199,46)])
+        p.wait_for_function("()=>calls.length===4")
+        assert field.input_value()=='Correction while waiting. local'
+        p.evaluate('window.signedOut=false;window.failed=true')
+        draw([(213,35),(221,49)])
+        p.wait_for_function('()=>calls.length===6')
+        assert field.input_value()=='Correction while waiting. local local'
+        calls=p.evaluate('calls')
+        assert [x['op'] for x in calls]==['generate']*3+['offlineInk','generate','offlineInk'],calls
+        assert all(x['delay']>=2999 for x in calls),calls
+        print('Timer reset, Done, incremental recognition, late correction, signed-out and failed-provider fallback passed',calls)
+        browser.close()
+        sys.exit(0)
     def write(text):
         paths={'W':[[[0,0],[6,47],[19,13],[25,47],[43,0]]],
         'R':[[[0,48],[2,1],[16,0],[22,6],[21,16],[16,21],[1,22],[10,23],[23,47]]],
@@ -79,7 +128,7 @@ with sync_playwright() as pw:
     shot('Writing')
     click('Done')
     p.wait_for_selector('.noteText')
-    assert p.locator('.noteText').inner_text()=='Why attention? Why not RNN?'
+    p.wait_for_function("""()=>document.querySelector('.noteText')?.textContent==='Why attention? Why not RNN?'""")
     click('Expand')
     assert p.locator('.writingPad').bounding_box()['height']>before
     p.locator('#transcript').fill('Why attention? Compare parallel training with recurrence.')
