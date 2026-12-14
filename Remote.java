@@ -120,14 +120,26 @@ final class Remote {
     static String encode(String s)throws Exception{
         return URLEncoder.encode(s,"UTF-8").replace("+","%20").replace("*","%2A").replace("%7E","~");
     }
-    void s3()throws Exception{
-        String region=field("Region"),bucket=field("Bucket"),prefix=path.replaceFirst("^/+","");
-        if(!region.matches("[a-z0-9-]+")||!bucket.matches("[a-zA-Z0-9][a-zA-Z0-9.-]+"))throw new IOException("Check bucket and region");
+    String bucketUrl(String region)throws Exception{
+        String bucket=field("Bucket");
+        if(!region.matches("[a-zA-Z0-9_-]+")||!bucket.matches("[a-zA-Z0-9][a-zA-Z0-9._-]+"))
+            throw new IOException("Check bucket and region");
         String base=field("Host").isEmpty()?"https://s3."+region+".amazonaws.com":Services.endpoint(field("Host"));
+        if(!"virtual".equals(field("Style")))return base+"/"+bucket;
+        URL endpoint=new URL(base);
+        if(!bucket.matches("[a-z0-9][a-z0-9-]*[a-z0-9]")||
+                !endpoint.getHost().matches("[a-zA-Z0-9.-]+")||endpoint.getHost().matches("[0-9.]+"))
+            throw new IOException("Bucket subdomains need a DNS endpoint and a lowercase bucket without dots. Try path style.");
+        return "https://"+bucket+"."+endpoint.getAuthority()+endpoint.getPath();
+    }
+    void s3()throws Exception{
+        String region=field("Region"),prefix=path.replaceFirst("^/+","");
+        if(region.isEmpty())region="us-east-1";
+        String base=bucketUrl(region);
         String page="";
         do{
             String query=name.isEmpty()?(page.isEmpty()?"":"continuation-token="+encode(page)+"&")+"delimiter=%2F&list-type=2&prefix="+encode(prefix):"";
-            URL url=new URL(base+"/"+bucket+(name.isEmpty()?"?"+query:"/"+encode(prefix+name).replace("%2F","/")));
+            URL url=new URL(base+(name.isEmpty()?(new URL(base).getPath().isEmpty()?"/?":"?")+query:"/"+encode(prefix+name).replace("%2F","/")));
             HttpURLConnection conn=(HttpURLConnection)url.openConnection();
             conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(15000);conn.setReadTimeout(45000);
             String stamp=DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'",Locale.US).format(ZonedDateTime.now(ZoneOffset.UTC)),date=stamp.substring(0,8);
@@ -146,7 +158,7 @@ final class Remote {
             conn.setRequestProperty("x-amz-content-sha256",hash);
             conn.setRequestProperty("Authorization","AWS4-HMAC-SHA256 Credential="+field("User")+"/"+scope+", SignedHeaders="+keys+", Signature="+signature);
             try{
-                if(conn.getResponseCode()!=200)throw new IOException("S3 returned HTTP "+conn.getResponseCode()+". Check endpoint, region and permissions.");
+                if(conn.getResponseCode()!=200)throw new IOException("S3 returned HTTP "+conn.getResponseCode()+". Check endpoint, bucket style, region and permissions.");
                 try(InputStream in=conn.getInputStream()){
                     if(!name.isEmpty()){Services.copy(in,out,LIMIT);return;}
                     ByteArrayOutputStream buf=new ByteArrayOutputStream();Services.copy(in,buf,5000000);

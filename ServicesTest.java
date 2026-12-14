@@ -22,6 +22,16 @@ public class ServicesTest {
         try{Services.merge(old,new JSONObject().put("openHost","https://example.org"));throw new AssertionError();}
         catch(IOException expected){}
         System.out.println("Provider payloads, secret masking and endpoint binding passed");
+        JSONObject storage=new JSONObject().put("s3Bucket","research");
+        Remote s3=new Remote(storage,new JSONObject().put("protocol","s3"),null);
+        verify(s3.bucketUrl("us-west-2").equals("https://s3.us-west-2.amazonaws.com/research"));
+        storage.put("s3Host","https://storage.example.org:9000/api/");
+        verify(s3.bucketUrl("auto").equals("https://storage.example.org:9000/api/research"));
+        storage.put("s3Style","virtual");
+        verify(s3.bucketUrl("eu-central-1").equals("https://research.storage.example.org:9000/api"));
+        storage.put("s3Bucket","invalid.name");
+        try{s3.bucketUrl("auto");throw new AssertionError();}catch(IOException expected){}
+        System.out.println("S3 endpoint tests passed");
         if(args.length==0)return;
         JSONObject config=new JSONObject(new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(args[0])),"UTF-8"));
         for(String key:new String[]{"open","searx","sftp","s3","smb"}){

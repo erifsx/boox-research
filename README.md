@@ -1,4 +1,4 @@
-# Folio Ink 0.16
+# Folio Ink 0.17
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
 
@@ -20,7 +20,7 @@ Earlier portrait renders of the bundled interface in Chromium at 1860 × 2480. T
 
 ## Try it
 
-1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.16/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `b96d0a388b1d757a9312317a29eb691a58265d541b5dbcf0e21f7de4d7539c43`.
+1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.17/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `328c66c177b8685793fd829660178d2792759daaeda8084547ad8b24e02498cb`.
 2. The sample edition starts with three older papers. Tap Refresh to fetch up to 40 newest submissions across the selected topics. Tap + Topics to replace the AI, language and machine learning categories with your categories or search phrases. Topics are combined with OR. Filters apply within this batch. arXiv updates on its own publication schedule.
 3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. At **Fit width** in **Pan** or **Read only**, tap the right edge or swipe left to advance. Tap the left edge or swipe right to go back. Use one finger on the paper. The outer 10% on each side accepts taps (48–96 CSS pixels). Vertical swipes scroll. When zoomed in, drag to pan in either direction. Page gestures are disabled while editing or using annotation tools. Use the footer menu to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes the last stroke on that page. **Notebook → Note** stores one editable page note. Tap **Read only** to hide the tools and prevent accidental edits. Tap **Show tools** to resume writing.
 4. New downloads get a PDFN notebook automatically. Existing downloads convert on opening. Keep exported backups because uninstalling or clearing app storage removes the library and edits. Large papers can exceed device memory. The download cap is 100 MB. The reader uses WebView ink without native Boox pen acceleration.
@@ -49,7 +49,22 @@ Configure one location per protocol in Settings. Use **Library → Sync** and se
 
 - **SMB** uses a host, share, folder, username, password and optional domain. Use a trusted network or VPN. SMB signing protects integrity but does not encrypt file contents.
 - **SFTP** uses password authentication. Verify the host public key independently and enter its algorithm and base64 key, for example `ssh-ed25519 AAAA…`, without a hostname or comment.
-- **S3** uses region, bucket, access key, secret, optional session token and optional folder prefix. Grant ListBucket and GetObject for the intended location. Custom HTTPS endpoints must support path-style requests and AWS Signature Version 4.
+- **S3-compatible storage** accepts custom endpoints and the AWS regional default.
+
+### S3-compatible storage
+
+Open **Settings → Sync → S3-compatible storage**. Enter the provider’s HTTPS API endpoint without the bucket or folder. Enter the bucket, signing region, access key ID and secret separately. A folder prefix and session token are optional. Save settings, then choose **Library → Sync → S3-compatible storage**.
+
+| Example service | Endpoint | Signing region | Bucket addressing |
+|---|---|---|---|
+| MinIO with HTTPS | `https://storage.example.org:9000` | Configured region, often `us-east-1` | Path |
+| Cloudflare R2 | `https://ACCOUNT_ID.r2.cloudflarestorage.com` | `auto` | Path |
+| DigitalOcean Spaces in NYC3 | `https://nyc3.digitaloceanspaces.com` | `nyc3` | Subdomain |
+| Amazon S3 | Leave blank | Bucket region | Path or subdomain |
+
+Use your provider’s exact endpoint and signing region. A blank region defaults to `us-east-1`. Path style requests `host/bucket/key`. Subdomain style requests `bucket.host/key` and needs a DNS hostname, a lowercase bucket without dots, and a certificate covering that subdomain. For self-hosting, use HTTPS with a certificate trusted by Android. Grant read-only access for listing the folder and fetching objects. The service must support ListObjectsV2, GetObject and Signature Version 4. Changing the configured source or addressing style can import additional copies.
+
+[View the settings example rendered in Chromium](docs/S3.png)
 
 ## PDFN notebooks
 
@@ -71,7 +86,7 @@ Use **Notebook → Author** to change the display name or turn on automatic tran
 
 Use **Export** to choose the exact original, editable PDFN or a rendered PDF. **Force visible notes in PDFN** is on by default. Turn it off to leave ordinary viewer pages unmarked while keeping notes embedded. **Library → Import file** opens an independent editable copy. Notes by another author have a **Reply** action which inserts a separate note at the same point. Author names are self-reported. Sync imports separate copies. It does not merge annotations.
 
-[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.16/pdfn-cli.zip) · [Format and command reference](PDFN.md)
+[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.17/pdfn-cli.zip) · [Format and command reference](PDFN.md)
 
 | Growing writing area | Inline | Alongside | Two authors |
 |---|---|---|---|
@@ -83,7 +98,7 @@ Folio Ink, the PDFN implementation and CLI are open source under [Apache 2.0](LI
 
 ## AI on the Boox
 
-Install v0.16 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
+Install v0.17 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
 
 1. Open the sliders in the top right or choose **Summarize with AI** or **Paper chat** on a paper.
 2. Tap **Continue with ChatGPT**, complete authorization in your system browser and allow ChatGPT plan usage. Return to Folio Ink after the browser callback. If Android stopped the app, start sign-in again. Use the saved account button for later sign-ins.
@@ -156,6 +171,8 @@ The build fetches pinned Maven dependencies using tools/network.sh and verifies 
 Set KEYSTORE and KEY_PASS to reuse your own signing key for future builds. The default generates a temporary test key. A build signed with a different key cannot update the published APK in place. Signing secrets are excluded from source. Bundled PDF.js 4.10.38 is distributed under the Apache 2.0 license in assets/PDFJS-LICENSE.txt.
 
 ## Checks
+
+The [0.17 tablet run](https://github.com/erifsx/boox-research/actions/runs/49330185200) exercises S3 settings. After building, use the same Java and JSON setup as test_services.sh and install `moto[server]==5.1.16` in a Python environment. Run `python test_s3.py` for loopback HTTPS tests with independent Botocore signature verification, folder listing and file download in both addressing modes. Provider examples above are configuration guidance. Live accounts were not used.
 
 The [Android 16 emulator workflow](https://github.com/erifsx/boox-research/actions/runs/49326958636) installs the signed release candidate on a clean tablet. Its [UI script](https://github.com/erifsx/boox-research/blob/97fe685/qa/expanded.py) covers author settings, HTML import, typed margin notes, native export and saving a public URL. The [SMB integration run](https://github.com/erifsx/boox-research/actions/runs/49325436768) exercises signed file access against a temporary Samba share on Linux. Paid provider accounts, personal storage servers and physical Boox hardware still need testing.
 

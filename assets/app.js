@@ -32,7 +32,7 @@ const date=d=>new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric
 const matches=(p,t)=>p.cats.includes(t)||[p.title,p.summary,p.authors].join(' ').toLowerCase().includes(t.toLowerCase())
 const all=()=>tab==='Library'?Object.values(library).reverse():feed?.papers??samples
 const apiLabel=id=>id==='claude'?'Claude':id==='open'?'OpenAI-compatible API':'ChatGPT'
-const protocols={smb:'SMB',s3:'Amazon S3',sftp:'SFTP'}
+const protocols={smb:'SMB',s3:'S3-compatible storage',sftp:'SFTP'}
 const config=async()=>JSON.parse(await request('config',''))
 async function settings(section='Profile'){
  const cfg=await config()
@@ -48,8 +48,10 @@ async function settings(section='Profile'){
  const sync=Object.entries(protocols).map(([key,label])=>{
    const s3=key==='s3'
    return '<details><summary>'+label+'</summary>'+
-     field(key+'Host',s3?'HTTPS endpoint (optional)':'Server',s3?'Default AWS regional endpoint':'files.example.org')+
-     (s3?field('s3Region','Region','us-east-1')+field('s3Bucket','Bucket'):
+     field(key+'Host',s3?'HTTPS endpoint (optional)':'Server',s3?'https://storage.example.org:9000':'files.example.org')+
+     (s3?'<p>Enter the service URL without the bucket. Leave blank for Amazon S3.</p>'+
+        field('s3Bucket','Bucket')+field('s3Region','Signing region','us-east-1 by default · auto for Cloudflare R2')+
+        select('s3Style','Bucket addressing',{path:'Path · host/bucket',virtual:'Subdomain · bucket.host'}):
         field(key+'Port','Port',key==='smb'?'445':'22','number'))+
      (key==='smb'?field('smbShare','Share')+field('smbDomain','Domain (optional)'):'')+
      field(key+'Path',s3?'Folder prefix':'Folder',s3?'research':'papers')+
@@ -94,6 +96,8 @@ async function saveConfig(){
    values[el.id]=el.type==='checkbox'?el.checked:el.type==='password'?el.value:el.value.trim()
  }
  try{
+   // Omit the legacy default so existing sync fingerprints stay stable.
+   if(values.s3Style==='path')delete values.s3Style
    if(values.provider==='open'&&(!values.openHost||!values.openModel))throw Error('Enter a base URL and model in AI.')
    if(values.provider==='claude'&&(!values.claudeModel||values.claudeKeyClear||(!values.claudeKey&&!$('claudeKeyClear'))))throw Error('Enter the Claude key and model in AI.')
    await request('configure',JSON.stringify(values))
