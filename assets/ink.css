@@ -125,3 +125,6 @@ dialog:has(#log) #account{gap:4px}
 .writing>.row{position:sticky;top:0;background:#f2f7f2;z-index:1}
 .writing{padding-right:36px}
 .writing .writingPad{border-right:1px solid #92aa9c}
+.noteBody{min-width:0}
+.marginNotes .inkNote>.row{align-items:flex-start}
+.marginNotes .inkNote button{padding:5px 8px;font-size:14px}

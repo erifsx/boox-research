@@ -395,6 +395,13 @@ function handoff(prompt){
 }
 let notebook,editor=null
 const layout=()=>notebook.layout==='side'?'side':'inline'
+const inMargin=n=>(n.placement||layout())==='side'
+function togglePlacement(n){
+ const next=inMargin(n)?'inline':'side'
+ if(next===layout())delete n.placement
+ else n.placement=next
+ persist()
+}
 const persist=()=>saveNotes(current.id,notebook)
 const author=()=>get('pdfnAuthor','')
 const noteAt=id=>notebook.notes.find(n=>n.id===id)
@@ -444,8 +451,8 @@ function noteBlock(n){
  block.className='inkNote'+(editing?' writing':'')
  block.dataset.note=n.id
  block.innerHTML='<div class="row between"><strong>'+esc(n.author)+' · '+esc((n.created||'').slice(0,10))+'</strong>'+
-  (editing?'<div class="row">'+button('inkUndo','Undo','undo','flat')+button('finishInk','Done','','solid')+'</div>':
-   button('editInk',author()&&n.author!==author()?'Reply':'Expand','plus','flat',n.id))+'</div>'+
+  (editing?'<div class="row">'+button('inkUndo','Undo','undo','flat')+button('placeDone',inMargin(n)?'Finish inline':'Finish in margin','','',n.id)+button('finishInk','Done','','solid')+'</div>':
+   '<div class="row">'+button('placement',inMargin(n)?'Show inline':'Show in margin','','',n.id)+button('editInk',author()&&n.author!==author()?'Reply':'Expand','plus','flat',n.id)+'</div>')+'</div>'+
   '<svg class="writingPad" xmlns="http://www.w3.org/2000/svg" aria-label="Handwriting"></svg>'+
   (editing?'<label>Searchable text<textarea id="transcript" rows="2" placeholder="Type or correct the transcript">'+esc(n.text)+'</textarea></label>'+
     '<div class="actions">'+button('transcribe','Transcribe ink','spark')+button('moreInk','More room','plus','flat')+button('deleteInk','Delete note','','flat danger')+'</div>':
@@ -506,12 +513,16 @@ function composeSheet(focus){
  const sheet=$('sheet'),paper=$('paper'),ink=$('marks')
  const notes=notebook.notes.filter(n=>n.page===page).sort((a,b)=>a.at-b.at)
  $('segments')?.remove()
- const side=layout()==='side'&&notes.length>0
+ const side=!editor&&notes.some(inMargin)
  sheet.className=notes.length?(side?'marginNotes':'splitNotes'):''
  if(!notes.length)return
  const segments=document.createElement('div')
  segments.id='segments'
  sheet.append(segments)
+ const main=document.createElement('div'),aside=document.createElement('div')
+ main.className='noteBody'
+ segments.append(main)
+ if(side){aside.className='noteColumn';segments.append(aside)}
  let start=0
  function fragment(end){
    const a=Math.round(start*paper.height),b=Math.round(end*paper.height)
@@ -521,23 +532,28 @@ function composeSheet(focus){
    slice.dataset.from=a;slice.dataset.to=b
    slice.style.touchAction=mode==='Pan'?'auto':'none'
    ink.bindSlice(slice)
-   segments.append(slice)
+   main.append(slice)
    start=end
  }
- const aside=document.createElement('div')
- if(side){
-   fragment(1);aside.className='noteColumn';segments.append(aside)
- }
+ const margins=[]
  for(const n of notes){
-   if(!side)fragment(n.at)
+   if(side&&inMargin(n)){margins.push(n);continue}
+   fragment(n.at)
    const block=noteBlock(n)
-   if(side){
-     const target=n.at*segments.firstElementChild.offsetHeight
-     block.style.marginTop=Math.max(0,target-aside.offsetHeight)+'px'
-     aside.append(block)
-   }else segments.append(block)
+   block.dataset.anchor=n.at
+   main.append(block)
  }
- if(!side)fragment(1)
+ fragment(1)
+ if(side){
+   const inline=[...main.querySelectorAll('.inkNote')]
+   const height=main.clientWidth*paper.height/paper.width
+   for(const n of margins){
+     const shift=inline.reduce((sum,el)=>sum+(Number(el.dataset.anchor)<n.at?el.offsetHeight:0),0)
+     const block=noteBlock(n)
+     block.style.marginTop=Math.max(0,n.at*height+shift-aside.offsetHeight)+'px'
+     aside.append(block)
+   }
+ }
  paintSlices()
  if(focus)requestAnimationFrame(()=>{
    const block=[...segments.querySelectorAll('.inkNote')].find(el=>el.dataset.note===focus)
@@ -585,10 +601,10 @@ function searchNotes(){
 }
 function exportMenu(){
  dialog('Export paper','<p>PDFN keeps your original PDF, editable ink, authors and transcripts. Force rendering to show notes in standard viewers.</p>'+
- '<label>Note layout<select id="outLayout"><option value="inline">Split page</option><option value="side">Alongside</option></select></label>'+
+ '<label>Note layout<select id="outLayout"><option value="saved">As placed in notebook</option><option value="inline">Split page</option><option value="side">Alongside</option></select></label>'+
  '<label class="opt"><input id="force" type="checkbox" checked> Force visible notes in PDFN</label>'+
  '<div class="actions">'+button('exportFile','Export PDFN','','solid','pdfn')+button('exportFile','Rendered PDF','','','render')+button('exportFile','Original PDF','','','original')+'</div>')
- $('outLayout').value=layout()
+ $('outLayout').value='saved'
 }
 
 let doc,page,zoom,mode,marks,context,renderId=0,opening=false
@@ -751,6 +767,8 @@ document.addEventListener('click',async e=>{
  if(current){editor=null;mode='Pan';tools();composeSheet();if(v==='insert')startInline()}
  break}
  case 'editInk':editNote(noteAt(v));break
+ case 'placement':togglePlacement(noteAt(v));composeSheet(v);break
+ case 'placeDone':togglePlacement(noteAt(v));await finishInk();break
  case 'finishInk':await finishInk();break
  case 'transcribe':await finishInk(true);break
  case 'approveInk':panel.close();await finishInk(true,true);break

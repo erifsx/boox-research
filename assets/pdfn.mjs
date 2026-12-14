@@ -14,6 +14,7 @@ export function validate(data,count){
  const ids=new Set()
  for(const n of data.notes){
    assert(page(n.page)&&unit(n.at)&&typeof n.author==='string'&&typeof n.text==='string'&&typeof n.id==='string'&&!ids.has(n.id))
+   assert(n.placement===undefined||['inline','side'].includes(n.placement))
    ids.add(n.id)
    assert(Array.isArray(n.strokes)&&n.strokes.every(s=>Array.isArray(s)&&s.every(([x,y])=>Number.isFinite(x)&&x>=0&&x<=1000&&Number.isFinite(y)&&y>=0&&y<100000)))
  }
@@ -76,7 +77,7 @@ function stroke(page,pts,x,y,sx,sy,width,highlight=false){
  const path=pts.map(([a,b],i)=>(i?'L':'M')+(a*sx).toFixed(2)+' '+(b*sy).toFixed(2)).join(' ')
  page.drawSvgPath(path+(pts.length===1?' l 0.2 0':''),{x,y,borderColor:highlight?rgb(.98,.68,.06):blue,borderWidth:width,borderOpacity:highlight?.44:1,borderLineCap:1})
 }
-async function draw(out,src,idx,notes,marks,font,side){
+async function draw(out,src,idx,notes,marks,font,placement){
  const original=src.getPage(idx),box=original.getCropBox()
  const {width:w,height:h}=box
  const rotation=(original.getRotation().angle%360+360)%360
@@ -84,19 +85,22 @@ async function draw(out,src,idx,notes,marks,font,side){
  const matrix={0:[1,0,0,1,0,0],90:[0,-1,1,0,0,w],180:[-1,0,0,-1,w,h],270:[0,1,-1,0,h,0]}[rotation]
  const hasContents=original.node.Contents()
  const embedded=hasContents&&await out.embedPage(original,{left:box.x,bottom:box.y,right:box.x+w,top:box.y+h})
- const width=side?W*.63:W
- let offset=0
- const blocks=notes.map(n=>{
+ const marginWidth=W*.63
+ let offset=0,bottom=0
+ // Place margin notes at the original split before inserting inline notes at the same anchor.
+ const blocks=notes.slice().sort((a,b)=>a.at-b.at||Number(placement(b))-Number(placement(a))).map(n=>{
+   const side=placement(n),width=side?marginWidth:W
    const lines=wrap(n.text,font,11,width-32)
    const label=wrap(n.author+'  ·  '+(n.created||'').slice(0,10),font,10,width-32)
    const ink=n.strokes.length?(inkBottom(n)+20)*(width-32)/1000:0
    const height=36+14*label.length+ink+15*lines.length
-   const top=side?Math.max(n.at*H,offset):n.at*H+offset
-   offset=side?top+height+8:offset+height
-   return {n,top,height,lines,label,ink}
+   const top=side?Math.max(n.at*H+offset,bottom):n.at*H+offset
+   if(side)bottom=top+height+8
+   else offset+=height
+   return {n,top,height,lines,label,ink,width,side}
  })
- const fullH=side?Math.max(H,offset):H+offset
- const fullW=side&&blocks.length?W+width+10:W
+ const fullH=Math.max(H+offset,bottom)
+ const fullW=bottom?W+marginWidth+10:W
  const scale=Math.min(1,14400/fullH,14400/fullW)
  const page=out.addPage([fullW*scale,fullH*scale])
  page.pushOperators(pushGraphicsState(),concatTransformationMatrix(scale,0,0,scale,0,0))
@@ -113,8 +117,7 @@ async function draw(out,src,idx,notes,marks,font,side){
    page.pushOperators(popGraphicsState())
  }
  let a=0,shift=0
- if(side)slice(0,H,0)
- for(const {n,top,height,lines,label,ink} of blocks){
+ for(const {n,top,height,lines,label,ink,width,side} of blocks){
    if(!side){slice(a,n.at*H,shift);a=n.at*H;shift+=height}
    const x=side?W+10:0,y=fullH-top
    page.drawRectangle({x,y:y-height,width,height,color:rgb(.94,.97,.95)})
@@ -125,11 +128,11 @@ async function draw(out,src,idx,notes,marks,font,side){
    cursor-=ink+6
    for(const line of lines){page.drawText(line,{x:x+16,y:cursor,font,size:11});cursor-=15}
  }
- if(!side)slice(a,H,shift)
+ slice(a,H,shift)
  page.pushOperators(popGraphicsState())
 }
 export async function create(original,data,{layout='hidden',editable=true,fontBytes}={}){
- if(!['hidden','inline','side'].includes(layout))throw Error('Expected inline, side or hidden')
+ if(!['saved','hidden','inline','side'].includes(layout))throw Error('Expected saved, inline, side or hidden')
  const src=await PDFDocument.load(original,{updateMetadata:false})
  validate(data,src.getPageCount())
  const out=await PDFDocument.create()
@@ -150,7 +153,7 @@ export async function create(original,data,{layout='hidden',editable=true,fontBy
  let next=0
  for(const [idx,{notes,marks}] of entries.entries()){
    if(idx===plain[next])out.addPage(pages[next++])
-   else await draw(out,src,idx,notes,marks,font,layout==='side')
+   else await draw(out,src,idx,notes,marks,font,n=>(layout==='saved'?(n.placement||data.layout):layout)==='side')
  }
  if(editable)embed(out,original,{...data,preview:layout})
  out.setProducer('Folio Ink · PDFN 1')
