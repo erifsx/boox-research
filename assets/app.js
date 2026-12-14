@@ -677,6 +677,7 @@ async function openPaper(p,read){
  <button class="flat focusToggle" data-a="focus" aria-label="Reading mode" aria-pressed="false">${icon('focus')}<span>Read only</span></button>
  <div class="pages">${button('turn','Prev','back','flat','-1')}${button('jump',page+' / '+doc.numPages,'','', 'jump')}${button('turn','Next','next','flat','1')}</div>
  <select id="zoom" aria-label="Page zoom"><option value="1">Fit width</option><option value="1.5">150%</option><option value="2">200%</option></select></footer>`
+ bindPageSwipes($('viewport'))
  put('pages'+p.id,doc.numPages)
  $('zoom').onchange=async()=>{
    const viewport=$('viewport'),ratio=$('zoom').value/zoom
@@ -689,7 +690,40 @@ async function openPaper(p,read){
  await render()
  }finally{opening=false}
 }
+function bindPageSwipes(viewport){
+ let start=null
+ const enabled=()=>context&&mode==='Pan'&&zoom===1&&!editor&&!panel.open&&!picker.open
+ viewport.addEventListener('pointerdown',e=>{
+   start=null
+   if(e.pointerType!=='touch'||!e.isPrimary||!enabled()||
+      e.target.closest('button,input,textarea,select,.inkNote'))return
+   start={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,renderId}
+ })
+ viewport.addEventListener('pointercancel',()=>{start=null})
+ viewport.addEventListener('pointermove',e=>{
+   if(!start||start.id!==e.pointerId)return
+   const dy=Math.abs(e.clientY-start.y)
+   if(dy>16&&dy>Math.abs(e.clientX-start.x))start=null
+ })
+ viewport.addEventListener('pointerup',e=>{
+   const s=start
+   start=null
+   if(!s||s.id!==e.pointerId||s.renderId!==renderId||!enabled()||e.timeStamp-s.time>900)return
+   const dx=e.clientX-s.x,dy=e.clientY-s.y
+   const threshold=Math.min(96,Math.max(48,viewport.clientWidth*.10))
+   if(Math.abs(dx)<threshold||Math.abs(dx)<2*Math.abs(dy))return
+   turnPage(dx<0?1:-1).catch(err=>toast(err.message))
+ })
+}
+async function turnPage(step){
+ const next=page+step
+ if(next<1||next>doc.numPages)return
+ page=next
+ await render()
+}
 function tools(){
+ // Reserve only horizontal gestures. Android still handles vertical scrolling.
+ $('viewport').style.touchAction=zoom===1&&mode==='Pan'&&!editor?'pan-y':'auto'
  const group=html=>'<div class="toolGroup">'+html+'</div>'
  $('tools').innerHTML=group(['Pan','Pen','Highlight'].map((t,i)=>button('mode',t,['pan','pen','mark'][i],mode===t?'active':'flat',t)).join('')+button('undo','Undo','undo','flat'))+
  group(button('type','Text note','type',mode==='Type'?'active':'flat')+button('insert','Inline note','plus',mode==='Insert'?'active':'flat'))+
@@ -822,7 +856,7 @@ document.addEventListener('click',async e=>{
  if(a==='save'&&library[v]){toast('Already in your library');break}
  panel.close();await openPaper(p,a==='read');break
  case 'back':back();break
- case 'turn':if(page+Number(v)>0&&page+Number(v)<=doc.numPages){page+=Number(v);await render()}break
+ case 'turn':await turnPage(Number(v));break
  case 'jump':dialog('Go to page','<input id="num" type="number" value="'+page+'">'+button('go','Go'));break
  case 'go':{const n=Number($('num').value);if(Number.isInteger(n)&&n>=1&&n<=doc.numPages){page=n;panel.close();await render()}break}
  case 'type':startInline(true);break

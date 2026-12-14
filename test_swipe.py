@@ -1,0 +1,88 @@
+"""Exercise Chromium's native touch dispatch. Pass the 15-page sample PDF as argv[1]."""
+import mimetypes, sys
+from playwright.sync_api import sync_playwright
+
+def route(r):
+    name=r.request.url.split('.net/')[1]
+    if name.startswith('papers/'):
+        r.fulfill(path=sys.argv[1],content_type='application/pdf')
+    else:
+        r.fulfill(path='assets/'+name,content_type=mimetypes.guess_type(name)[0])
+
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+    p=browser.new_page(viewport=dict(width=930,height=1240),has_touch=True)
+    errors=[]
+    p.on('pageerror',lambda e:errors.append(str(e)))
+    p.set_default_timeout(12000)
+    p.route('https://appassets.androidplatform.net/**',route)
+    p.add_init_script('window.Ink={request(k,op,data){reply(k,true,data)}}')
+    p.goto('https://appassets.androidplatform.net/index.html')
+    session=p.context.new_cdp_session(p)
+    def click(name):
+        p.get_by_role('button',name=name,exact=True).first.click()
+    def swipe(dx,dy=0,two=False):
+        def send(kind,t):
+            points=[dict(x=465+t*dx,y=560+t*dy+i*120,id=i+1) for i in range(2 if two else 1)]
+            session.send('Input.dispatchTouchEvent',dict(type=kind,touchPoints=[] if kind=='touchEnd' else points))
+        send('touchStart',0)
+        for i in range(1,9):
+            send('touchMove',i/8)
+        send('touchEnd',1)
+    def check(page):
+        p.wait_for_function("""n=>document.querySelector('[data-a=jump]')?.textContent===n+' / 15'
+            &&document.querySelector('#marks').width>300&&document.querySelector('#marks').style.visibility!=='hidden'""",arg=page)
+        assert not errors,errors
+    click('Read paper')
+    check(1)
+    for dx,dy,two in [(220,0,False),(-25,0,False),(-200,150,False),(-230,0,True),(0,-220,False)]:
+        swipe(dx,dy,two)
+        check(1)
+    assert p.locator('#viewport').evaluate('v=>v.scrollTop')>0
+    swipe(-260)
+    check(2)
+    click('Reading mode')
+    swipe(270)
+    check(1)
+    click('Reading mode')
+    p.locator('#zoom').select_option('1.5')
+    p.wait_for_function("document.querySelector('#sheet').clientWidth>1200")
+    check(1)
+    swipe(-200)
+    check(1)
+    assert p.locator('#viewport').evaluate('v=>v.scrollLeft')>0
+    p.locator('#zoom').select_option('1')
+    p.wait_for_function("document.querySelector('#sheet').clientWidth===930")
+    check(1)
+    for tool in ['Pen','Highlight']:
+        click(tool)
+        swipe(-220)
+        check(1)
+        click('Undo')
+    click('Pan')
+    click('1 / 15')
+    p.locator('#num').fill('15')
+    click('Go')
+    check(15)
+    swipe(-260)
+    check(15)
+    swipe(260)
+    check(14)
+    click('Text note')
+    p.locator('#author').fill('Sam Lee')
+    click('Save preferences')
+    p.locator('#marks').tap(position={'x':340,'y':810})
+    p.locator('#transcript').fill('Keep this note')
+    swipe(-240)
+    assert p.locator('#transcript').input_value()=='Keep this note'
+    click('Done')
+    p.wait_for_selector('.noteText')
+    p.locator('#viewport').evaluate('v=>v.scrollTop=0')
+    swipe(-240)
+    check(15)
+    swipe(240)
+    check(14)
+    assert p.locator('.noteText').inner_text()=='Keep this note'
+    print('Editor and split-page navigation passed')
+    print('Touch navigation, boundaries, vertical scroll, zoom, multiple fingers and annotation guards passed')
+    browser.close()

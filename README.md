@@ -1,4 +1,4 @@
-# Folio Ink 0.13
+# Folio Ink 0.14
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
 
@@ -14,9 +14,9 @@ Portrait renders of the bundled interface in Chromium at 1860 × 2480. The brief
 
 ## Try it
 
-1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.13/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `c8b47d1f0b9559c821a0a5e49f8f7aacf397f3fe6feac46d8a3fe51ec0da996a`.
+1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.14/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `c394fb7e33f1c4a096cb39b4b129932efd457e9518fb115a7cd9a7205ddf5463`.
 2. The sample edition starts with three older papers. Tap Refresh to fetch up to 40 newest submissions across the selected topics. Tap + Topics to replace the AI, language and machine learning categories with your categories or search phrases. Topics are combined with OR. Filters apply within this batch. arXiv updates on its own publication schedule.
-3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. Use Pan to scroll, the footer menu to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes the last stroke on that page. **Notebook → Note** stores one editable page note. Tap **Read only** to hide the tools and prevent accidental edits. Tap **Show tools** to resume writing.
+3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. At **Fit width**, swipe left for the next page or right for the previous page with one finger on the paper in **Pan** or **Read only**. Vertical swipes scroll. When zoomed in, drag to pan in either direction. Swipes are disabled while editing or using annotation tools. Use the footer menu to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes the last stroke on that page. **Notebook → Note** stores one editable page note. Tap **Read only** to hide the tools and prevent accidental edits. Tap **Show tools** to resume writing.
 4. New downloads get a PDFN notebook automatically. Existing downloads convert on opening. Keep exported backups because uninstalling or clearing app storage removes the library and edits. Large papers can exceed device memory. The download cap is 100 MB. The reader uses WebView ink without native Boox pen acceleration.
 
 ## PDFN notebooks
@@ -39,7 +39,7 @@ Use **Notebook → Author** to change the display name or turn on automatic tran
 
 Use **Export** to choose the exact original, editable PDFN or a rendered PDF. **Force visible notes in PDFN** is on by default. Turn it off to leave ordinary viewer pages unmarked while keeping notes embedded. **Library → Import PDFN** opens an independent editable copy. Notes by another author have a **Reply** action which inserts a separate note at the same point. Author names are self-reported. There is no online sharing or synchronization.
 
-[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.13/pdfn-cli.zip) · [Format and command reference](PDFN.md)
+[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.14/pdfn-cli.zip) · [Format and command reference](PDFN.md)
 
 | Growing writing area | Inline | Alongside | Two authors |
 |---|---|---|---|
@@ -51,7 +51,7 @@ Folio Ink, the PDFN implementation and CLI are open source under [Apache 2.0](LI
 
 ## AI on the Boox
 
-Install v0.13 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
+Install v0.14 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
 
 1. Open the sliders in the top right or choose **Summarize with AI** or **Paper chat** on a paper.
 2. Tap **Continue with ChatGPT**, complete authorization in your system browser and allow ChatGPT plan usage. Return to Folio Ink after the browser callback. If Android stopped the app, start sign-in again. Use the saved account button for later sign-ins.
