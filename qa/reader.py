@@ -34,6 +34,9 @@ def reader():
         find('Highlight')
         find('1 / 1')
     time.sleep(5)
+    if 'Viewing full screen' in labels(tree()):
+        tap('Got it')
+        time.sleep(2)
     shot('reading')
     quiet()
     reveal()
@@ -63,7 +66,7 @@ def reader():
     find('More room')
     time.sleep(1)
     for x,y,u,v in [(0,0,0,100),(55,0,55,100),(0,50,55,50),(108,0,108,100),(80,0,135,0),(80,100,135,100)]:
-        d.swipe(200+x,605+y,200+u,605+v,0.12)
+        d.swipe(200+x,605+y,200+u,605+v,0.26)
     time.sleep(1)
     find('HI',20)
     shot('offline')
