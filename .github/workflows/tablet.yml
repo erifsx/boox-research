@@ -1,7 +1,7 @@
 name: Android tablet QA
 on:
   push:
-    branches: [qa/tablet-v0.14]
+    branches: [qa/tablet-v0.16]
 permissions:
   contents: write
 jobs:
@@ -18,8 +18,8 @@ jobs:
       - name: Prepare official Android emulator and release
         run: |
           mkdir results
-          curl -fsSL --retry 3 https://github.com/erifsx/boox-research/releases/download/v0.14/FolioInk.apk -o app.apk
-          echo 'c394fb7e33f1c4a096cb39b4b129932efd457e9518fb115a7cd9a7205ddf5463  app.apk' | sha256sum -c -
+          curl -fsSL --retry 3 https://github.com/erifsx/boox-research/releases/download/v0.15/FolioInk.apk -o app.apk
+          echo '9d3823219e487e43725519582a277b33b002cb7741423b6797b86ed5367aa997  app.apk' | sha256sum -c -
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
@@ -54,17 +54,19 @@ jobs:
           adb shell input keyevent 82
           adb shell dumpsys webviewupdate | head -15
           adb install app.apk
-          echo '9d3823219e487e43725519582a277b33b002cb7741423b6797b86ed5367aa997  candidate.apk' | sha256sum -c -
+          echo '771fb3beb6bf644d116177c79dfd1574e429fb55ed0899d36be94bbf2b84ff89  candidate.apk' | sha256sum -c -
           adb install -r candidate.apk
           adb shell dumpsys package io.erifsx.folioink | grep versionName
           adb shell mkdir -p /sdcard/Download
+          echo '<h1>A study of memory</h1><p>How do readers retain information?</p><p>Comparing two approaches to note-taking.</p>' > Sample.html
+          adb push Sample.html /sdcard/Download/Sample.html
           adb push Sample.pdfn /sdcard/Download/Sample.pdfn
           adb shell ls -l /sdcard/Download/Sample.pdfn
           adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/Sample.pdfn
       - name: Test installed APK
         run: |
           set -o pipefail
-          python -u -c "from qa.tablet import run, edge_taps; run('edge_taps',edge_taps)" | tee results/tests.txt
+          python -u -m qa.expanded | tee results/tests.txt
       - name: Save screenshots from the clean emulator on QA branch
         if: always()
         env:
