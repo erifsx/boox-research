@@ -31,10 +31,22 @@ with sync_playwright() as pw:
         send('touchEnd',1)
     def check(page):
         p.wait_for_function("""n=>document.querySelector('[data-a=jump]')?.textContent===n+' / 15'
-            &&document.querySelector('#marks').width>300&&document.querySelector('#marks').style.visibility!=='hidden'""",arg=page)
+            &&document.querySelector('#viewport').getAttribute('aria-busy')==='false'&&document.querySelector('#marks').width>300&&document.querySelector('#marks').style.visibility!=='hidden'""",arg=page)
         assert not errors,errors
+    def edge(x,expected):
+        p.touchscreen.tap(x,560)
+        check(expected)
     click('Read paper')
     check(1)
+    edge(40,1)
+    edge(465,1)
+    edge(890,2)
+    edge(40,1)
+    for move,delay in [(0,450),(-32,20)]:
+        for action,x in [('touchStart',890),('touchMove',890+move),('touchMove',890),('touchEnd',890)]:
+            session.send('Input.dispatchTouchEvent',dict(type=action,touchPoints=[] if action=='touchEnd' else [dict(x=x,y=560)]))
+            if action=='touchStart':p.wait_for_timeout(delay)
+        check(1)
     for dx,dy,two in [(220,0,False),(-25,0,False),(-200,150,False),(-230,0,True),(0,-220,False)]:
         swipe(dx,dy,two)
         check(1)
@@ -42,12 +54,15 @@ with sync_playwright() as pw:
     swipe(-260)
     check(2)
     click('Reading mode')
+    edge(40,1)
+    edge(890,2)
     swipe(270)
     check(1)
     click('Reading mode')
     p.locator('#zoom').select_option('1.5')
     p.wait_for_function("document.querySelector('#sheet').clientWidth>1200")
     check(1)
+    edge(890,1)
     swipe(-200)
     check(1)
     assert p.locator('#viewport').evaluate('v=>v.scrollLeft')>0
@@ -56,6 +71,8 @@ with sync_playwright() as pw:
     check(1)
     for tool in ['Pen','Highlight']:
         click(tool)
+        edge(890,1)
+        click('Undo')
         swipe(-220)
         check(1)
         click('Undo')
@@ -64,6 +81,7 @@ with sync_playwright() as pw:
     p.locator('#num').fill('15')
     click('Go')
     check(15)
+    edge(890,15)
     swipe(-260)
     check(15)
     swipe(260)
@@ -73,6 +91,7 @@ with sync_playwright() as pw:
     click('Save preferences')
     p.locator('#marks').tap(position={'x':340,'y':810})
     p.locator('#transcript').fill('Keep this note')
+    edge(890,14)
     swipe(-240)
     assert p.locator('#transcript').input_value()=='Keep this note'
     click('Done')
@@ -83,6 +102,16 @@ with sync_playwright() as pw:
     swipe(240)
     check(14)
     assert p.locator('.noteText').inner_text()=='Keep this note'
+    p.wait_for_timeout(500)
+    p.locator('.noteText').tap(position={'x':10,'y':9})
+    p.wait_for_selector('#transcript')
+    check(14)
+    click('Done')
+    p.wait_for_selector('.noteText')
+    p.locator('#viewport').evaluate('v=>v.scrollTop=0')
+    edge(890,15)
+    edge(40,14)
+    print('Edge taps, center, drag, long press and note exclusions passed')
     print('Editor and split-page navigation passed')
     print('Touch navigation, boundaries, vertical scroll, zoom, multiple fingers and annotation guards passed')
     browser.close()

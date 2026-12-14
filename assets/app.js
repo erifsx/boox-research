@@ -677,7 +677,7 @@ async function openPaper(p,read){
  <button class="flat focusToggle" data-a="focus" aria-label="Reading mode" aria-pressed="false">${icon('focus')}<span>Read only</span></button>
  <div class="pages">${button('turn','Prev','back','flat','-1')}${button('jump',page+' / '+doc.numPages,'','', 'jump')}${button('turn','Next','next','flat','1')}</div>
  <select id="zoom" aria-label="Page zoom"><option value="1">Fit width</option><option value="1.5">150%</option><option value="2">200%</option></select></footer>`
- bindPageSwipes($('viewport'))
+ bindPageGestures($('viewport'))
  put('pages'+p.id,doc.numPages)
  $('zoom').onchange=async()=>{
    const viewport=$('viewport'),ratio=$('zoom').value/zoom
@@ -690,19 +690,33 @@ async function openPaper(p,read){
  await render()
  }finally{opening=false}
 }
-function bindPageSwipes(viewport){
+function bindPageGestures(viewport){
  let start=null
+ function edge(x){
+   const bounds=viewport.getBoundingClientRect()
+   const width=Math.min(96,Math.max(48,bounds.width*.10))
+   return x<bounds.left+width?-1:x>bounds.right-width?1:0
+ }
  const enabled=()=>context&&mode==='Pan'&&zoom===1&&!editor&&!panel.open&&!picker.open
  viewport.addEventListener('pointerdown',e=>{
    start=null
    if(e.pointerType!=='touch'||!e.isPrimary||!enabled()||
       e.target.closest('button,input,textarea,select,.inkNote'))return
-   start={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,renderId}
+   let side=edge(e.clientX)
+   // In read-only mode inert notes are skipped by browser hit testing.
+   if(side&&app.classList.contains('focus')){
+     for(const note of viewport.querySelectorAll('.inkNote')){
+       const r=note.getBoundingClientRect()
+       if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){side=0;break}
+     }
+   }
+   start={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,renderId,side}
  })
  viewport.addEventListener('pointercancel',()=>{start=null})
  viewport.addEventListener('pointermove',e=>{
    if(!start||start.id!==e.pointerId)return
    const dy=Math.abs(e.clientY-start.y)
+   if(Math.hypot(e.clientX-start.x,dy)>12)start.side=0
    if(dy>16&&dy>Math.abs(e.clientX-start.x))start=null
  })
  viewport.addEventListener('pointerup',e=>{
@@ -710,6 +724,10 @@ function bindPageSwipes(viewport){
    start=null
    if(!s||s.id!==e.pointerId||s.renderId!==renderId||!enabled()||e.timeStamp-s.time>900)return
    const dx=e.clientX-s.x,dy=e.clientY-s.y
+   if(s.side&&e.timeStamp-s.time<=350&&Math.hypot(dx,dy)<=12&&edge(e.clientX)===s.side){
+     turnPage(s.side).catch(err=>toast(err.message))
+     return
+   }
    const threshold=Math.min(96,Math.max(48,viewport.clientWidth*.10))
    if(Math.abs(dx)<threshold||Math.abs(dx)<2*Math.abs(dy))return
    turnPage(dx<0?1:-1).catch(err=>toast(err.message))
@@ -737,6 +755,7 @@ function tools(){
 const markKey=()=>current.id+'#'+page
 async function render(){
  const id=++renderId
+ $("viewport").setAttribute('aria-busy','true')
  editor=null;context=null
  app.querySelector('[data-a=jump]').textContent=page+' / '+doc.numPages
  put('page'+current.id,page)
@@ -795,6 +814,7 @@ async function render(){
  bindSlice(ink)
  ink.undo=()=>{marks.pop();notebook.marks[page]=marks;persist();redraw();paintSlices()}
  composeSheet()
+ $('viewport').setAttribute('aria-busy','false')
 }
 function back(){editor=null;renderId++;doc?.destroy();doc=null;current=null;context=null;home()}
 window.goBack=()=>{if(picker.open)picker.close();else if(panel.open)panel.close();else if(current)back();else if(tab==='Library'){tab='Briefing';filter='';home()}else return false;return true}
