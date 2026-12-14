@@ -54,8 +54,12 @@ jobs:
           adb shell input keyevent 82
           adb shell dumpsys webviewupdate | head -15
           adb install app.apk
-          adb push Sample.pdfn /sdcard/Download/
+          adb shell mkdir -p /sdcard/Download
+          adb push Sample.pdfn /sdcard/Download/Sample.pdfn
+          adb shell ls -l /sdcard/Download/Sample.pdfn
           adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/Sample.pdfn
+      - name: Test installed APK
+        run: |
           set -o pipefail
           python -u qa/tablet.py | tee results/tests.txt
       - name: Save screenshots from the clean emulator on QA branch
