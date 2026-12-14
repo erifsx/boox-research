@@ -95,7 +95,7 @@ function showSection(section){
 async function saveConfig(){
  const values={}
  for(const el of $('preferences').querySelectorAll('input,select')){
-   if(['noteAuthor','localInk','textOnlyNotes'].includes(el.id)||el.closest('#account'))continue
+   if(el.name==='ruling'||['noteAuthor','localInk','textOnlyNotes'].includes(el.id)||el.closest('#account'))continue
    values[el.id]=el.type==='checkbox'?el.checked:el.type==='password'?el.value:el.value.trim()
  }
  try{
@@ -589,13 +589,22 @@ function togglePlacement(n){
 }
 const persist=()=>saveNotes(current.id,notebook)
 const textOnly=()=>get('textOnlyNotes',false)===true
+function ruling(){
+ const style=get('inkRuling','plain')
+ return ['solid','dotted'].includes(style)?style:'plain'
+}
 function noteInputPreference(){
+ const choices=['Plain','Solid','Dotted'].map(label=>{
+   const style=label.toLowerCase()
+   return '<label><input type="radio" name="ruling" value="'+style+'" '+(style===ruling()?'checked':'')+'><span>'+label+'</span></label>'
+ }).join('')
  return '<label class="opt"><input type="checkbox" id="textOnlyNotes" '+(textOnly()?'checked':'')+'>Text-only notes</label>'+
- '<p>New notes and replies use handwriting unless you turn this on. Existing notes keep their format.</p>'+
+ '<fieldset class="ruling"><legend>Handwriting guides</legend><div>'+choices+'</div></fieldset>'+
  '<label class="opt"><input type="checkbox" id="localInk" '+(get('localInk',false)?'checked':'')+'>Keep handwriting on this device</label>'+
  '<p>After a 3-second pause, new ink goes to your connected AI provider for transcription. With this setting on or no provider available, the reader uses offline English recognition.</p>'
 }
 function saveNoteInput(){
+ put('inkRuling',panel.querySelector('input[name=ruling]:checked').value)
  put('textOnlyNotes',$('textOnlyNotes').checked)
  put('localInk',$('localInk').checked)
 }
@@ -804,6 +813,30 @@ function strokePath(stroke){
  if(!stroke.length)return ''
  return 'M'+stroke.map(p=>p.join(' ')).join(' L')+(stroke.length===1?' l0.1 0':'')
 }
+// Move only the visible writing surface, never the ink in document coordinates.
+const lineStep=42
+let pendingAdvance
+function cancelAdvance(){
+ clearTimeout(pendingAdvance)
+}
+document.addEventListener('pointerdown',cancelAdvance,true)
+document.addEventListener('keydown',cancelAdvance,true)
+document.addEventListener('scroll',cancelAdvance,true)
+document.addEventListener('visibilitychange',cancelAdvance)
+function advanceAfterPause(pad,n,penY){
+ const viewport=$('viewport')
+ const bottom=viewport.getBoundingClientRect().bottom
+ if(penY<bottom-2*lineStep||penY>bottom)return
+ const top=viewport.scrollTop
+ pendingAdvance=setTimeout(()=>{
+   if(!pad.isConnected||editor!==n.id||document.hidden||panel.open||
+      viewport.scrollTop!==top||viewport.getBoundingClientRect().bottom!==bottom)return
+   // Leave the last line in sight and reveal up to three more in one e-ink refresh.
+   const room=pad.getBoundingClientRect().bottom-bottom
+   const distance=Math.min(3*lineStep,viewport.clientHeight/3,room)
+   if(distance>0)viewport.scrollBy(0,distance)
+ },2000)
+}
 function noteBlock(n){
  const block=document.createElement('section')
  const editing=editor===n.id
@@ -875,6 +908,8 @@ function noteBlock(n){
  }
  size()
  if(!editing)return block
+ pad.dataset.ruling=ruling()
+ pad.style.setProperty('--line-step',lineStep+'px')
  const transcript=block.querySelector('textarea')
  transcript.oninput=()=>{
    stopInk(current.id,n)
@@ -887,7 +922,9 @@ function noteBlock(n){
    const r=pad.getBoundingClientRect()
    const x=Math.max(0,Math.min(1000,Math.round((e.clientX-r.left)*1000/r.width)))
    const y=Math.max(0,Math.min(99999,Math.round((e.clientY-r.top)*1000/r.width)))
-   if(y>height-60){height=y+190;size()}
+   // Grow in full lines below the nib without changing the scale or scroll offset.
+   const step=lineStep*1000/r.width
+   if(y>=height-2*step){height=Math.ceil(y+5*step);size()}
    stroke.push([x,y])
    path.setAttribute('d',strokePath(stroke))
  }
@@ -902,7 +939,7 @@ function noteBlock(n){
  pad.onlostpointercapture=pad.onpointercancel=pad.onpointerup=e=>{
    if(active!==e.pointerId)return
    active=null;scheduleInk(n);persist()
-   if(e.clientY>$('viewport').getBoundingClientRect().bottom-60)$('viewport').scrollBy(0,120)
+   if(e.type==='pointerup')advanceAfterPause(pad,n,e.clientY)
  }
  block.querySelector('[data-a=moreInk]').onclick=()=>{
    height+=220;size()

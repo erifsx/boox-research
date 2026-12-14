@@ -1,10 +1,10 @@
-# Folio Ink 0.22
+# Folio Ink 0.23
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
 
 [Design audit and before-and-after comparison](DESIGN.md)
 
-**Updating from 0.18 through 0.21** — Install the APK over Folio Reader to keep your library.
+**Updating from 0.18 through 0.22** — Install the APK over Folio Reader to keep your library.
 
 **Moving from 0.17** — This build installs alongside Folio Ink as **Folio Reader** (`io.erifsx.folioink.reader`). The previous signing key was lost in a workspace reset. Keep your old app installed. Use Export → Export PDFN there and Library → Import file here for each notebook. Check the imported notes before removing any old files. Chat histories and settings stay in the old app. Sign in again in the new one.
 
@@ -59,7 +59,7 @@ Earlier portrait renders of the bundled interface in Chromium at 1860 × 2480. T
 
 ## Try it
 
-1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.22/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `428fafe8e5a3a3f973b7230b13e53bc6d97fffa2922b5b4ab683f09cbe35912a`.
+1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.23/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `3edb6e1f05ddaef9144784bbf11b696f7750925ce8dfd43e2ff9813bf588ffb5`.
 2. The sample edition starts with three older papers. Tap Refresh to fetch up to 40 newest submissions across the selected topics. Tap + Topics to replace the AI, language and machine learning categories with your categories or search phrases. Topics are combined with OR. Filters apply within this batch. arXiv updates on its own publication schedule.
 3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. At **Fit width** in **Pan**, tap the right edge or swipe left to advance. Tap the left edge or swipe right to go back. Use one finger on the paper. The outer 10% on each side accepts taps (48–96 CSS pixels). Vertical swipes scroll. When zoomed in, drag to pan in either direction. Page gestures are disabled while editing or using annotation tools. Use the footer menu to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes recent ink or a highlight without attached notes. Tap near the center in Pan to show or hide the tools.
 4. New downloads get a PDFN notebook automatically. Existing downloads convert on opening. Keep exported backups because uninstalling or clearing app storage removes the library and edits. Large papers can exceed device memory. The download cap is 100 MB. The reader uses WebView ink without native Boox pen acceleration.
@@ -107,7 +107,7 @@ Use your provider’s exact endpoint and signing region. A blank region defaults
 
 ## PDFN notebooks
 
-Tap a highlight and tap **Add note** to write by hand. Set your display name on first use. The lower page moves down. Write in the lined space. As you approach the bottom the pad grows, or tap **More room**. Scroll from the edge of the pad. Tap **Done** to collapse unused space. Tap a note to expand it and keep writing. Choose **Finish in margin** while writing, or **••• → Show in margin** on a saved note. **Show inline** returns it to its original position. While you write, notes temporarily appear inline to give you the full page width. **Done** restores the saved arrangement. The **Notebook** menu’s **Alongside** and **Split page** controls change the default for notes without an individual placement.
+Tap a highlight and choose **Add note** to write by hand. Set your display name on first use. The lower page moves down. The pad grows as you write. Tap **More room** to expand it manually. Scroll from the edge of the pad. Tap **Done** to collapse unused space. Tap a note to expand it and keep writing. Choose **Finish in margin** while writing, or **••• → Show in margin** on a saved note. **Show inline** returns it to its original position. While you write, notes temporarily appear inline to give you the full page width. **Done** restores the saved arrangement. The **Notebook** menu’s **Alongside** and **Split page** controls change the default for notes without an individual placement.
 
 **Text-only notes** is off by default. Turn it on under **Settings → Profile** or **Notebook → Note preferences** and save. This applies across documents on this device, including replies to other authors. Existing notes keep their original format. Turn the option off to return to handwriting.
 
@@ -124,6 +124,18 @@ node cli/pdfn.mjs add book.pdfn updated.pdfn 2 0.5 side "Sam Lee" "Check the bas
 In the margin, open **•••** and choose **Small**, **Medium** (default) or **Large** under **Handwriting**. The reader wraps words using gaps between strokes. Close words may stay together and wide gaps can split a word. Use **Original layout** for sketches, equations or unusual spacing. Expand the note to edit its untouched ink. [See the large setting](docs/Reflow.png).
 
 Exports default to **As placed in notebook**. You can also force all notes to appear inline or alongside for a particular export. [See a mixed layout](docs/Mixed.png).
+
+### Handwriting guides
+
+[Android 16 tablet test](https://github.com/erifsx/boox-research/actions/runs/49348333088) · [Settings](docs/reader/tablet/guides.png) · [Dotted](docs/reader/tablet/dotted.png) · [Solid](docs/reader/tablet/solid.png) · [Expanded](docs/reader/tablet/grown.png) · [After the pause](docs/reader/tablet/advanced.png)
+
+Open **Settings → Profile** or **Notebook → Note preferences**. Under **Handwriting guides**, choose **Plain** (default), **Solid** or **Dotted** and save. This device preference applies to new and existing handwritten notes while editing. The guides stay out of saved ink, margin previews, transcription images and exports.
+
+| [Plain](docs/reader/Writing.png) | [Solid](docs/reader/Solid.png) | [Dotted](docs/reader/Dotted.png) |
+|---|---|---|
+| ![Plain pad](docs/reader/Writing.png) | ![Solid guides](docs/reader/Solid.png) | ![Dotted guides](docs/reader/Dotted.png) |
+
+The pad grows below the pen as you reach the final two rows. If a stroke ends in the bottom two rows of the visible reader, the page moves up by up to three rows after two seconds. Another stroke, scrolling by hand or closing the editor cancels the pending movement. When there is already room on screen, the page stays still. [Timing research and design choices](DESIGN.md#handwriting-guides-and-timing--023)
 
 ### Automatic transcription
 
@@ -142,7 +154,7 @@ Pause for three seconds after lifting the pen. Each new stroke restarts the wait
 
 Use **Notebook → Export** to choose the exact original, editable PDFN or a rendered PDF. **Force visible notes in PDFN** is on by default. Turn it off to leave ordinary viewer pages unmarked while keeping notes embedded. **Library → Import file** opens an independent editable copy. Notes by another author have a **Reply** action which inserts a separate note at the same point. Author names are self-reported. Sync imports separate copies. It does not merge annotations.
 
-[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.22/pdfn-cli.zip) · [Format and command reference](PDFN.md)
+[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.23/pdfn-cli.zip) · [Format and command reference](PDFN.md)
 
 | Growing writing area | Inline | Alongside | Two authors |
 |---|---|---|---|

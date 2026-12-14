@@ -52,9 +52,73 @@ with sync_playwright() as pw:
     click('Add note')
     p.locator('#author').fill('Alex Chen')
     assert not p.locator('#localInk').is_checked()
+    assert p.get_by_role('radio',name='Plain').is_checked()
+    if '--guides' in sys.argv:
+        p.get_by_role('radio',name='Dotted').check()
+        shot('Guides')
     click('Save preferences')
     p.wait_for_selector('.writingPad')
     p.wait_for_timeout(250)
+    if '--guides' in sys.argv:
+        pad=p.locator('.writingPad')
+        viewport=p.locator('#viewport')
+        def top():return viewport.evaluate('e=>e.scrollTop')
+        def surface():return pad.evaluate('e=>getComputedStyle(e).backgroundImage')
+        assert 'radial-gradient' in surface()
+        draw([(50,20),(50,88),(105,88)])
+        shot('Dotted')
+        click('Done')
+        assert surface()=='none'
+        click('Note preferences')
+        assert p.get_by_role('radio',name='Dotted').is_checked()
+        p.get_by_role('radio',name='Solid').check()
+        click('Save preferences')
+        click('Expand')
+        p.wait_for_timeout(400)
+        assert 'linear-gradient' in surface()
+        shot('Solid')
+        start=top()
+        box=pad.bounding_box()
+        view=viewport.bounding_box()
+        x=box['x']+160
+        bottom=view['y']+view['height']-32
+        p.mouse.move(x,box['y']+90)
+        p.mouse.down()
+        p.mouse.move(x+20,bottom,steps=35)
+        grown=pad.bounding_box()
+        assert grown['height']>box['height']+150 and abs(grown['y']-box['y'])<1
+        assert top()==start
+        p.mouse.up()
+        p.wait_for_timeout(900)
+        p.mouse.move(x+50,bottom)
+        p.mouse.down()
+        p.wait_for_timeout(1350)
+        assert top()==start
+        p.mouse.up()
+        p.wait_for_timeout(1450)
+        assert top()==start
+        p.wait_for_timeout(850)
+        assert 100<=top()-start<=127,(top(),start)
+        print('Pad grew under pen, stayed still during stroke and advanced after pause',top()-start)
+        p.mouse.click(x,bottom)
+        viewport.evaluate('v=>v.scrollBy(0,-40)')
+        adjusted=top()
+        p.wait_for_timeout(2300)
+        assert top()==adjusted
+        p.mouse.click(x,bottom)
+        click('Done')
+        p.wait_for_timeout(300)
+        closed=top()
+        p.wait_for_timeout(2100)
+        assert top()==closed
+        click('Note preferences')
+        p.get_by_role('radio',name='Plain').check()
+        click('Save preferences')
+        click('Expand')
+        assert surface()=='none'
+        print('Guide styles, manual scroll and closing editor passed')
+        browser.close()
+        sys.exit(0)
     if '--timing' in sys.argv:
         p.evaluate('''()=>{
           window.calls=[]
