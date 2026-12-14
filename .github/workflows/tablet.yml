@@ -58,7 +58,7 @@ jobs:
           adb shell input keyevent 82
           adb shell dumpsys webviewupdate | head -15
           adb install --no-streaming -r app.apk || { sleep 12; adb install --no-streaming -r app.apk; }
-          echo '72a2dfade69cdd04b7bd6468b5189acc2c80468d6ed4e5cd694f15722184e04d  candidate.apk' | sha256sum -c -
+          echo '7c6c4cd465c3b5d1727e4f90f12bbc77fab18676d8cf528d3c1972e95f0203e5  candidate.apk' | sha256sum -c -
           adb install --no-streaming -r candidate.apk || { sleep 12; adb install --no-streaming -r candidate.apk; }
           adb shell dumpsys package io.erifsx.folioink.reader | grep versionName
           adb shell mkdir -p /sdcard/Download

@@ -66,8 +66,9 @@ def reader():
     find('More room')
     time.sleep(1)
     for x,y,u,v in [(0,0,0,100),(55,0,55,100),(0,50,55,50),(108,0,108,100),(80,0,135,0),(80,100,135,100)]:
-        d.swipe(200+x,605+y,200+u,605+v,0.26)
+        d.swipe(200+x,665+y,200+u,665+v,0.16)
     time.sleep(1)
+    assert 'Select all' not in labels(tree())
     find('HI',20)
     shot('offline')
     tap('Done')
@@ -83,4 +84,4 @@ def reader():
     find('HI',15)
     quiet()
     shot('reopened')
-run('recognition',reader)
+run('fullscreen',reader)
