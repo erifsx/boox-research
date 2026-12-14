@@ -1,0 +1,41 @@
+name: SMB client compatibility
+on:
+  push:
+    branches: [qa/sync-v0.16]
+permissions:
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check signed SMB reads against an isolated loopback share
+        run: |
+          bash tools/network.sh
+          curl -fsSL https://repo.maven.apache.org/maven2/org/json/json/20250107/json-20250107.jar -o /tmp/folio-network/json.jar
+          javac -cp '/tmp/folio-network/*' -d /tmp/classes Services.java Remote.java ServicesTest.java
+          sudo apt-get update -qq
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq samba >/dev/null
+          sudo systemctl stop smbd nmbd || true
+          mkdir -p /tmp/papers
+          printf hello > '/tmp/papers/a test.html'
+          cat >/tmp/folio.conf <<END
+          [global]
+          interfaces = lo
+          bind interfaces only = yes
+          smb ports = 1445
+          server signing = mandatory
+          server min protocol = SMB2
+          [library]
+          path = /tmp/papers
+          read only = yes
+          END
+          password=$(openssl rand -hex 16)
+          printf '%s\n%s\n' "$password" "$password" | sudo smbpasswd -c /tmp/folio.conf -s -a "$USER"
+          sudo smbd -D -s /tmp/folio.conf
+          sleep 2
+          printf '{"smbHost":"127.0.0.1","smbPort":"1445","smbUser":"%s","smbKey":"%s","smbShare":"library"}' "$USER" "$password" >/tmp/test.json
+          java -cp '/tmp/classes:/tmp/folio-network/*' io.erifsx.folioink.ServicesTest /tmp/test.json
