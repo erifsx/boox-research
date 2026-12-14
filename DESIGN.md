@@ -1,0 +1,24 @@
+# Folio Ink design review · 0.13
+
+Reading and writing should feel like working on the same sheet of paper. The main design test is whether you can return to a passage, mark it, ask a question and keep reading without losing your place.
+
+## The same notebook in three views
+
+Left to right, the previous reader, the revised reader and Read only mode.
+
+[![Comparison of note layouts](docs/Review13.png)](docs/Review13.png)
+
+| Priority | Finding | Repair | Evidence |
+| --- | --- | --- | --- |
+| High | Eleven toolbar actions competed for attention. The old zoom button showed the next value, which looked like the current magnification. | Group seven primary controls by task. Put page notes, author, layout and search under Notebook. Show the current zoom beside navigation and disable impossible page turns. | [Reader](docs/Reader.png) · [Notebook](docs/Notebook.png) |
+| High | Margin notes left about 58% of the sheet for the paper. Placement buttons appeared before note content. | At 930 CSS pixels wide, give the paper 617 pixels, up from about 536. Put author and date first, then content and actions. Let notes grow vertically. | [Before](docs/BeforeNotes.png) · [After](docs/TextNotes.png) |
+| High | Pen and editing controls remained active during long reading sessions. | Read only hides the header and note actions, returns touch to pan, and keeps zoom and page navigation available. At 930 × 1240, usable height grows from 1061 to 1180 pixels. | [Reading](docs/Focus.png) · [Reading with notes](docs/FocusNotes.png) |
+| Medium | Finding a saved paper required scanning summaries and imported file IDs. | Search locally by title, author or arXiv ID. Show the last open page and total, once opened in this release. Remove generated identifiers and redundant Save actions. | [Library](docs/Library.png) |
+| Medium | Topic controls, paper actions and headings competed visually. | Separate navigation from filtering. Place Save by the publication date and Read paper next to the abstract. Keep the archive sample visibly distinct from refreshed results. | [Briefing](docs/Briefing.png) · [Refreshed](docs/Latest.png) |
+| Medium | Chat used a moving drawer, heavy borders and multiple competing shapes. | Keep the side panel, remove motion, group the composer, and distinguish questions and answers by position and explicit labels. | [Chat with simulated replies](docs/Chat.png) |
+
+## Verification and remaining tradeoffs
+
+Chromium renders at 930 × 1240 CSS pixels with 2× capture. Checked toolbar overflow at 390, 420, 540, 768, 800, 930 and 1240 pixels wide. Narrow layouts use a second row. The full-width paper remains the best choice for dense two-column articles. Zoom is available with margin notes. The narrower margin can make long notes taller.
+
+The UI tests exercise zoom, reading mode, page navigation, library search, annotation, note placement, chat history and PDFN interchange. Android transport, transcription and chat responses are simulated. Check pen latency, ghosting, daylight contrast and on-screen keyboard behavior on a physical Note Air 5C. Screenshots do not measure those properties.

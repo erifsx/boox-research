@@ -1,4 +1,11 @@
 const paths={
+pan:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',
+type:'M4 7V4h16v3M12 4v16M8 20h8',
+focus:'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
+restore:'M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6',
+export:'M12 15V2M7 7l5-5 5 5M5 11H3v10h18V11h-2',
+author:'M7 8a5 5 0 1 0 10 0 5 5 0 1 0-10 0M3 21a9 7 0 0 1 18 0',
+search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
 book:'M3 4l9 3 9-3v15l-9 3-9-3z M12 7v15',
 save:'M5 3h14v18l-7-5-7 5z',
 sync:'M20 10A8 8 0 0 0 5 6L3 9m0-6v6h6M4 14a8 8 0 0 0 15 4l2-3m0 6v-6h-6',

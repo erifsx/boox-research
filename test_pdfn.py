@@ -21,14 +21,17 @@ with sync_playwright() as pw:
       if(op==='models')data='[{"slug":"test"}]'
       if(op==='generate'){
          if(!JSON.parse(data).input[0].content[1].image_url.startsWith('data:image/png'))throw Error('Missing ink')
-         data='Why attention? Why attention?'
+         data='Why attention? Why not RNN?'
       }
       if(op==='export'){window.filename=data;window.chunks=[];window.finished=false}
       if(op==='chunk'){if(data)chunks.push(data);else window.finished=true}
       reply(k,true,data)
     }}""")
     p.goto('https://appassets.androidplatform.net/index.html')
-    def click(title):p.get_by_role('button',name=title,exact=True).first.click()
+    def click(title):
+        if title in ['Note','View note','Author','Find notes','Alongside','Split page']:
+            click('Notebook')
+        p.get_by_role('button',name=title,exact=True).first.click()
     def shot(name):p.wait_for_timeout(300);p.screenshot(path=out/(name+'.png'))
     def draw(points):
         box=p.locator('.writingPad').first.bounding_box()
@@ -48,6 +51,8 @@ with sync_playwright() as pw:
     p.wait_for_timeout(250)
     def write(text):
         paths={'W':[[[0,0],[6,47],[19,13],[25,47],[43,0]]],
+        'R':[[[0,48],[2,1],[16,0],[22,6],[21,16],[16,21],[1,22],[10,23],[23,47]]],
+        'N':[[[1,47],[1,1],[22,47],[23,0]]],
         'h':[[[2,0],[0,47],[7,25],[13,22],[17,25],[17,45],[22,47]]],
         'y':[[[2,22],[4,41],[8,45],[18,27],[21,21],[15,56],[5,67],[1,61],[9,54],[24,42]]],
         'a':[[[17,26],[10,21],[3,28],[1,40],[5,46],[12,41],[18,25],[16,43],[22,47]]],
@@ -61,14 +66,14 @@ with sync_playwright() as pw:
         for i,char in enumerate(text):
             for line in paths.get(char,[]):draw([(x+a+b*-.12,25+b+i%3) for a,b in line])
             x+=49 if char=='W' else 27
-    write('Why attention? Why attention?')
+    write('Why attention? Why not RNN?')
     before=p.locator('.writingPad').bounding_box()['height']
     draw([(35,221),(78,235),(119,212)])
     assert p.locator('.writingPad').bounding_box()['height']>before+80
     shot('Writing')
     click('Done')
     p.wait_for_selector('.noteText')
-    assert p.locator('.noteText').inner_text()=='Why attention? Why attention?'
+    assert p.locator('.noteText').inner_text()=='Why attention? Why not RNN?'
     click('Expand')
     assert p.locator('.writingPad').bounding_box()['height']>before
     p.locator('#transcript').fill('Why attention? Compare parallel training with recurrence.')
@@ -205,6 +210,11 @@ with sync_playwright() as pw:
     assert 'parallel' in p.locator('.noteColumn .noteText').inner_text()
     p.locator('#viewport').evaluate('v=>v.scrollTop=0')
     shot('TextNotes')
+    click('Reading mode')
+    assert p.locator('.bar').is_hidden()
+    assert p.locator('.inkNote button:visible').count()==0
+    shot('FocusNotes')
+    click('Reading mode')
     click('Edit text')
     assert 'Table 1' in p.locator('#transcript').input_value()
     assert p.locator('.writing .writingPad').count()==0

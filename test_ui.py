@@ -16,7 +16,10 @@ with sync_playwright() as pw:
     p.route('https://appassets.androidplatform.net/**',handle)
     p.add_init_script("""window.Ink={request(k,op,data){reply(k,true,op==='search'?'<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>https://arxiv.org/abs/1706.03762v1</id><title>Test paper</title><category term="cs.CL"/><author><name>Tester</name></author><summary>Test abstract</summary><published>2017-06-12</published></entry></feed>':data)}}""")
     p.goto('https://appassets.androidplatform.net/index.html')
-    def click(title):p.get_by_role('button',name=title,exact=True).first.click()
+    def click(title):
+        if title in ['Note','View note','Author','Find notes','Alongside','Split page']:
+            click('Notebook')
+        p.get_by_role('button',name=title,exact=True).first.click()
     def shot(name):p.wait_for_timeout(210);p.screenshot(path=out/(name+'.png'))
     p.wait_for_selector('article')
     shot('Briefing')
@@ -24,6 +27,19 @@ with sync_playwright() as pw:
     p.wait_for_selector('canvas[width]:visible')
     p.wait_for_timeout(750)
     shot('Reader')
+    assert p.locator('[data-v="-1"]').is_disabled()
+    old=p.locator('#viewport').bounding_box()['height']
+    click('Reading mode')
+    assert p.locator('#viewport').bounding_box()['height']>old+90
+    shot('Focus')
+    click('Reading mode')
+    click('Notebook')
+    shot('Notebook')
+    click('Close')
+    for zoom in ['1.5','1']:
+        p.locator('#zoom').select_option(zoom)
+        p.wait_for_function("z=>Math.abs(document.querySelector('#sheet').clientWidth-document.querySelector('#viewport').clientWidth*z)<2",arg=float(zoom))
+    p.locator('#viewport').evaluate('v=>v.scrollTo(0,0)')
     click('Highlight')
     box=p.locator('#marks').bounding_box()
     def draw(points):
@@ -82,6 +98,10 @@ with sync_playwright() as pw:
     p.evaluate(mock)
     click('Library')
     shot('Library')
+    p.locator('#librarySearch').fill('nonexistent')
+    assert p.locator('article').count()==0
+    p.locator('#librarySearch').fill('1706.03762')
+    assert p.locator('article').count()==1
     click('Continue reading')
     p.wait_for_selector('canvas[width]:visible')
     assert p.locator('[data-a=jump]').inner_text().startswith('2 /')

@@ -1,6 +1,8 @@
-# Folio Ink 0.12
+# Folio Ink 0.13
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
+
+[Design audit and before-and-after comparison](DESIGN.md)
 
 ## Screenshots
 
@@ -12,9 +14,9 @@ Portrait renders of the bundled interface in Chromium at 1860 × 2480. The brief
 
 ## Try it
 
-1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.12/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `555292b4ed3bc76cb7f2b8eded09abbf0f0017bb729848e318d708227cacd1ae`.
+1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.13/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `c8b47d1f0b9559c821a0a5e49f8f7aacf397f3fe6feac46d8a3fe51ec0da996a`.
 2. The sample edition starts with three older papers. Tap Refresh to fetch up to 40 newest submissions across the selected topics. Tap + Topics to replace the AI, language and machine learning categories with your categories or search phrases. Topics are combined with OR. Filters apply within this batch. arXiv updates on its own publication schedule.
-3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. Use Pan to scroll, the percentage button to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes the last stroke on that page. Note stores one editable note per page.
+3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. Use Pan to scroll, the footer menu to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes the last stroke on that page. **Notebook → Note** stores one editable page note. Tap **Read only** to hide the tools and prevent accidental edits. Tap **Show tools** to resume writing.
 4. New downloads get a PDFN notebook automatically. Existing downloads convert on opening. Keep exported backups because uninstalling or clearing app storage removes the library and edits. Large papers can exceed device memory. The download cap is 100 MB. The reader uses WebView ink without native Boox pen acceleration.
 
 ## PDFN notebooks
@@ -27,17 +29,17 @@ On desktop, the [PDFN CLI](PDFN.md#desktop-cli) can add or edit text-only notes.
 node cli/pdfn.mjs add book.pdfn updated.pdfn 2 0.5 side "Sam Lee" "Check the baseline."
 ```
 
-Tap **Inline note**. Set your display name on first use, then tap the gap between the lines where you want room. The lower page moves down. Write in the lined space. As you approach the bottom the pad grows, or tap **More room**. Scroll from the edge of the pad. Tap **Done** to collapse unused space. Tap a note to expand it and keep writing. Choose **Finish in margin** while writing, or **Show in margin** on a saved note. **Show inline** returns it to its original position. While you write, notes temporarily appear inline to give you the full page width. **Done** restores the saved arrangement. The toolbar’s **Alongside** and **Split page** controls change the default for notes without an individual placement.
+Tap **Inline note**. Set your display name on first use, then tap the gap between the lines where you want room. The lower page moves down. Write in the lined space. As you approach the bottom the pad grows, or tap **More room**. Scroll from the edge of the pad. Tap **Done** to collapse unused space. Tap a note to expand it and keep writing. Choose **Finish in margin** while writing, or **Show in margin** on a saved note. **Show inline** returns it to its original position. While you write, notes temporarily appear inline to give you the full page width. **Done** restores the saved arrangement. The **Notebook** menu’s **Alongside** and **Split page** controls change the default for notes without an individual placement.
 
 In the margin, choose **Small**, **Medium** (default) or **Large** under **Handwriting**. The reader wraps words using gaps between strokes. Close words may stay together and wide gaps can split a word. Use **Original layout** for sketches, equations or unusual spacing. Expand the note to edit its untouched ink. [See the large setting](docs/Reflow.png).
 
 Exports default to **As placed in notebook**. You can also force all notes to appear inline or alongside for a particular export. [See a mixed layout](docs/Mixed.png).
 
-Use **Author** to change the display name or turn on automatic transcription when you tap Done. This sends the handwriting image to your connected ChatGPT plan. Without that setting, choose **Transcribe ink** for one note or type the transcript locally. Review recognition errors before relying on search. Manually edited text is retained until you explicitly transcribe again. **Find notes** searches author names and text in the current document. Ink remains editable independently.
+Use **Notebook → Author** to change the display name or turn on automatic transcription when you tap Done. This sends the handwriting image to your connected ChatGPT plan. Without that setting, choose **Transcribe ink** for one note or type the transcript locally. Review recognition errors before relying on search. Manually edited text is retained until you explicitly transcribe again. **Notebook → Find notes** searches author names and text in the current document. Ink remains editable independently.
 
 Use **Export** to choose the exact original, editable PDFN or a rendered PDF. **Force visible notes in PDFN** is on by default. Turn it off to leave ordinary viewer pages unmarked while keeping notes embedded. **Library → Import PDFN** opens an independent editable copy. Notes by another author have a **Reply** action which inserts a separate note at the same point. Author names are self-reported. There is no online sharing or synchronization.
 
-[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.12/pdfn-cli.zip) · [Format and command reference](PDFN.md)
+[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.13/pdfn-cli.zip) · [Format and command reference](PDFN.md)
 
 | Growing writing area | Inline | Alongside | Two authors |
 |---|---|---|---|
@@ -49,7 +51,7 @@ Folio Ink, the PDFN implementation and CLI are open source under [Apache 2.0](LI
 
 ## AI on the Boox
 
-Install v0.12 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
+Install v0.13 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
 
 1. Open the sliders in the top right or choose **Summarize with AI** or **Paper chat** on a paper.
 2. Tap **Continue with ChatGPT**, complete authorization in your system browser and allow ChatGPT plan usage. Return to Folio Ink after the browser callback. If Android stopped the app, start sign-in again. Use the saved account button for later sign-ins.
