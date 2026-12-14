@@ -64,7 +64,7 @@ async function settings(section='Profile'){
  }).join('')
  dialog('Settings','<div id="preferences"><nav>'+['Profile','AI','Web','Sync'].map(t=>button('prefTab',t,'',t===section?'active':'',t)).join('')+'</nav>'+
  group('Profile','<h3>Note author</h3>'+field('noteAuthor','Display name','Your name','text',author())+
- '<p>Existing notes retain their original author.</p><label class="opt"><input type="checkbox" id="transcribeAuto" '+(get('autoText',false)?'checked':'')+'>Transcribe handwriting on Done</label><p>This sends an image of the note to the selected AI provider. A vision model is required.</p>')+
+ noteInputPreference()+'<label class="opt"><input type="checkbox" id="transcribeAuto" '+(get('autoText',false)?'checked':'')+'>Transcribe handwriting on Done</label><p>This sends an image of the note to the selected AI provider. A vision model is required.</p>')+
  group('AI','<h3>AI provider</h3>'+select('provider','Use for chat, summaries and transcription',{plan:'ChatGPT subscription',claude:'Claude API',open:'OpenAI-compatible API'})+
  '<p>Requests include relevant document excerpts and conversation history. API providers may bill separately.</p>'+
  '<div data-provider="plan"><section id="account"></section></div>'+
@@ -95,7 +95,7 @@ function showSection(section){
 async function saveConfig(){
  const values={}
  for(const el of $('preferences').querySelectorAll('input,select')){
-   if(['noteAuthor','transcribeAuto'].includes(el.id)||el.closest('#account'))continue
+   if(['noteAuthor','transcribeAuto','textOnlyNotes'].includes(el.id)||el.closest('#account'))continue
    values[el.id]=el.type==='checkbox'?el.checked:el.type==='password'?el.value:el.value.trim()
  }
  try{
@@ -105,6 +105,7 @@ async function saveConfig(){
    if(values.provider==='claude'&&(!values.claudeModel||values.claudeKeyClear||(!values.claudeKey&&!$('claudeKeyClear'))))throw Error('Enter the Claude key and model in AI.')
    await request('configure',JSON.stringify(values))
    put('pdfnAuthor',$('noteAuthor').value.trim().slice(0,64))
+   saveNoteInput()
    put('autoText',$('transcribeAuto').checked)
    panel.close();toast('Settings saved')
  }catch(e){$('configError').textContent=e.message}
@@ -588,6 +589,12 @@ function togglePlacement(n){
  persist()
 }
 const persist=()=>saveNotes(current.id,notebook)
+const textOnly=()=>get('textOnlyNotes',false)===true
+function noteInputPreference(){
+ return '<label class="opt"><input type="checkbox" id="textOnlyNotes" '+(textOnly()?'checked':'')+'>Text-only notes</label>'+
+ '<p>New notes and replies use handwriting unless you turn this on. Existing notes keep their format.</p>'
+}
+function saveNoteInput(){put('textOnlyNotes',$('textOnlyNotes').checked)}
 const author=()=>get('pdfnAuthor','')
 const noteAt=id=>notebook.notes.find(n=>n.id===id)
 function captureLegacy(data,id,count){
@@ -608,8 +615,8 @@ function captureLegacy(data,id,count){
  if(changed)saveNotes(id,data)
 }
 function identity(insert=''){
- dialog('Note author','<label>Display name<input id="author" maxlength="64" value="'+esc(author())+'" placeholder="Your name"></label>'+
- '<label class="opt"><input type="checkbox" id="autoText" '+(get('autoText',false)?'checked':'')+'> Transcribe handwriting when I tap Done</label>'+
+ dialog('Note preferences','<label>Display name<input id="author" maxlength="64" value="'+esc(author())+'" placeholder="Your name"></label>'+
+ noteInputPreference()+'<label class="opt"><input type="checkbox" id="autoText" '+(get('autoText',false)?'checked':'')+'> Transcribe handwriting when I tap Done</label>'+
  '<p>Transcription sends an image of the ink in this note to your selected AI provider. Your PDF stays on the device. You can edit the text yourself at any time.</p>'+
  button('setAuthor','Save preferences','','solid',insert))
 }
@@ -634,7 +641,7 @@ function showPassage(h){
  const linked=notebook.notes.filter(n=>n.highlightId===h.id)
  menu.innerHTML='<div class="swatches">'+Object.entries(palette).map(([name,hex])=>
     '<button class="flat" data-a="color" aria-label="'+name+'" data-v="'+name+'" aria-pressed="'+(name===h.color)+'" style="--swatch:'+hex+'"></button>').join('')+'</div>'+
-    button('type','Text note','type','flat')+button('insert','Handwrite','pen','flat')+
+    button('insert','Add note',textOnly()?'type':'pen','flat')+
     (linked.length?button('jumpNote','View note','note','flat',linked[0].id):button('removeHighlight','Remove','','flat danger'))+
     '<button class="flat" data-a="hidePassage" aria-label="Close highlight actions">'+icon('close')+'</button>'
  app.append(menu)
@@ -651,23 +658,23 @@ function removeHighlight(h){
  notebook.highlights=notebook.highlights.filter(item=>item!==h)
  selected=null;hidePassage();persist();repaint()
 }
-function startInline(typed=false){
+function startInline(){
  if(!selected||!notebook.highlights.includes(selected)){toast('Highlight a passage first.');return}
  hidePassage()
- if(!author()){identity(typed?'type':'insert');return}
- place(selected,typed)
+ if(!author()){identity('insert');return}
+ place(selected)
 }
-async function place(h,typed=false){
+async function place(h){
  const target=anchor(h)
  if(page!==target.page){page=target.page;await render()}
  const n={id:crypto.randomUUID(),...target,author:author(),created:new Date().toISOString(),strokes:[],text:''}
- if(typed)n.kind='text'
+ if(textOnly())n.kind='text'
  notebook.notes.push(n)
  mode='Pan';persist();editNote(n)
 }
 function editNote(n){
  if(!author()){selected=attachHighlight(notebook,n);identity('edit:'+n.id);return}
- if(n.author!==author()){place(attachHighlight(notebook,n),n.kind==='text');return}
+ if(n.author!==author()){place(attachHighlight(notebook,n));return}
  editor=n.id
  composeSheet(n.id)
 }
@@ -1320,14 +1327,13 @@ document.addEventListener('click',async e=>{
  case 'bookPage':panel.close();page=Number(v);await render();break
  case 'light':await lightSheet();break
  case 'typography':typography();break
- case 'type':startInline(true);break
  case 'insert':startInline();break
  case 'preferences':identity();break
  case 'setAuthor':{
  const name=$('author').value.trim()
  if(!name){$('author').focus();return}
- put('pdfnAuthor',name);put('autoText',$('autoText').checked);panel.close()
- if(current){editor=null;mode='Pan';tools();composeSheet();if(v==='insert'||v==='type')startInline(v==='type');else if(v.startsWith('edit:'))editNote(noteAt(v.slice(5)))}
+ saveNoteInput();put('pdfnAuthor',name);put('autoText',$('autoText').checked);panel.close()
+ if(current){editor=null;mode='Pan';tools();composeSheet();if(v==='insert')startInline();else if(v.startsWith('edit:'))editNote(noteAt(v.slice(5)))}
  break}
  case 'editInk':editNote(noteAt(v));break
  case 'placement':togglePlacement(noteAt(v));composeSheet(v);break
@@ -1365,7 +1371,7 @@ document.addEventListener('click',async e=>{
  dialog('Notebook','<div class="noteMenu">'+button('findNote','Find notes','search')+
    button('bookmarks','Bookmarks','save')+button('allHighlights','Highlights','mark')+
    button('exportMenu','Export','export')+
-   button('preferences','Author','author')+
+   button('preferences','Note preferences','author')+
    button('layout',layout()==='inline'?'Alongside':'Split page','book')+'</div><p class="meta">Tap a highlight to write a note. Tap the ribbon to bookmark a page.</p>')
  break
  case 'undo':if(context)$('marks').undo();break

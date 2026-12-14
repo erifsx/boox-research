@@ -31,7 +31,7 @@ with sync_playwright() as pw:
     def click(title):
         if title in ['Back','Paper chat','Reading preferences','Notebook','Highlight'] and p.locator('#readerNav[hidden]').count():
             p.get_by_role('button',name='Reading tools',exact=True).click()
-        if title in ['Export','Author','Find notes','Alongside','Split page']:
+        if title in ['Export','Note preferences','Find notes','Alongside','Split page']:
             click('Notebook')
         if title in ['Expand','Show in margin','Reply','Edit text','Show inline']:
             p.locator('.inkNote').filter(has=p.get_by_text(title,exact=True)).first.locator('.noteActions').click()
@@ -49,7 +49,7 @@ with sync_playwright() as pw:
     click('Highlight')
     box=p.locator('#marks').bounding_box()
     p.mouse.click(380,box['y']+box['height']*.47)
-    click('Handwrite')
+    click('Add note')
     p.locator('#author').fill('Alex Chen')
     p.locator('#autoText').check()
     click('Save preferences')
@@ -131,7 +131,7 @@ with sync_playwright() as pw:
     click('Continue reading')
     p.wait_for_selector('.noteText')
     assert 'Alex Chen' in p.locator('.inkNote').inner_text()
-    click('Author')
+    click('Note preferences')
     p.locator('#author').fill('Sam Lee')
     click('Save preferences')
     click('Reply')
@@ -179,9 +179,13 @@ with sync_playwright() as pw:
     print('PDFN round trip and multiple authors passed')
     # Type at an arbitrary anchor, then round trip between Android and Node.
     import subprocess, json
+    click('Note preferences')
+    assert not p.locator('#textOnlyNotes').is_checked()
+    p.locator('#textOnlyNotes').check()
+    click('Save preferences')
     click('Highlight')
     p.locator('.fragment').first.click(position={'x':100,'y':80})
-    click('Text note')
+    click('Add note')
     p.wait_for_selector('.writing #transcript')
     assert p.locator('.writing .writingPad').count()==0
     p.locator('#transcript').fill('Check sequence length in Table 1.')

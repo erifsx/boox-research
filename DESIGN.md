@@ -1,3 +1,11 @@
+# Note input review · 0.21
+
+Selecting a passage used to give the keyboard first billing and ask for an input method every time. A single **Add note** action now opens a lined writing area by default. The pen or type icon reflects the saved choice. The same preference is available from the profile and the notebook.
+
+Replies use the current reader’s choice. Opening an existing note preserves its original editor. Transcription remains a separate opt-in so choosing handwriting alone never sends an image to an AI provider.
+
+[Handwriting](docs/reader/Writing.png) · [Note preferences](docs/reader/Preferences.png)
+
 # Reader review · 0.20
 
 The reader opens on the document. A short tap in Pan reveals the top bar. A second tap or a page turn puts it away. The footer menu keeps tools reachable when an expanded note covers the page. Hiding the bar returns the pen to Pan so the next tap cannot leave ink.

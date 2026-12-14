@@ -19,7 +19,7 @@ with sync_playwright() as pw:
     def click(title):
         if title in ['Back','Paper chat','Reading preferences','Notebook','Highlight'] and p.locator('#readerNav[hidden]').count():
             p.get_by_role('button',name='Reading tools',exact=True).click()
-        if title in ['Note','View note','Author','Find notes','Alongside','Split page']:
+        if title in ['Note','View note','Note preferences','Find notes','Alongside','Split page']:
             click('Notebook')
         p.get_by_role('button',name=title,exact=True).first.click()
     def shot(name):p.wait_for_timeout(210);p.screenshot(path=out/(name+'.png'))
@@ -54,8 +54,9 @@ with sync_playwright() as pw:
     draw([(.78,.526),(.79,.534),(.81,.515)])
     click('Pan')
     p.mouse.click(box['x']+box['width']*.35,box['y']+box['height']*.527)
-    click('Text note')
+    click('Add note')
     p.locator('#author').fill('Sam Lee')
+    p.locator('#textOnlyNotes').check()
     click('Save preferences')
     p.locator('#transcript').fill('Compare self-attention with recurrence.')
     click('Done')
