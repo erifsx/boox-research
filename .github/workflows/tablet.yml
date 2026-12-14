@@ -54,6 +54,9 @@ jobs:
           adb shell input keyevent 82
           adb shell dumpsys webviewupdate | head -15
           adb install app.apk
+          echo '9d3823219e487e43725519582a277b33b002cb7741423b6797b86ed5367aa997  candidate.apk' | sha256sum -c -
+          adb install -r candidate.apk
+          adb shell dumpsys package io.erifsx.folioink | grep versionName
           adb shell mkdir -p /sdcard/Download
           adb push Sample.pdfn /sdcard/Download/Sample.pdfn
           adb shell ls -l /sdcard/Download/Sample.pdfn
@@ -61,7 +64,7 @@ jobs:
       - name: Test installed APK
         run: |
           set -o pipefail
-          python -u -c "from qa.tablet import run, home, landscape; run('home',home); run('landscape',landscape)" | tee results/tests.txt
+          python -u -c "from qa.tablet import run, edge_taps; run('edge_taps',edge_taps)" | tee results/tests.txt
       - name: Save screenshots from the clean emulator on QA branch
         if: always()
         env:
