@@ -61,7 +61,7 @@ jobs:
       - name: Test installed APK
         run: |
           set -o pipefail
-          python -u qa/tablet.py | tee results/tests.txt
+          python -u -c "from qa.tablet import run, home, landscape; run('home',home); run('landscape',landscape)" | tee results/tests.txt
       - name: Save screenshots from the clean emulator on QA branch
         if: always()
         env:
