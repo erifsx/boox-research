@@ -161,4 +161,52 @@ with sync_playwright() as pw:
     p.wait_for_selector('.noteColumn .noteText')
     assert 'Sam Lee' in p.locator('.noteColumn').inner_text()
     print('PDFN round trip and multiple authors passed')
+    # Type at an arbitrary anchor, then round trip between Android and Node.
+    import subprocess, json
+    click('Text note')
+    p.locator('.fragment').first.click(position={'x':100,'y':80})
+    p.wait_for_selector('.writing #transcript')
+    assert p.locator('.writing .writingPad').count()==0
+    p.locator('#transcript').fill('Check sequence length in Table 1.')
+    click('Done')
+    p.wait_for_selector('.noteBody .noteText')
+    click('Edit text')
+    assert p.locator('#transcript').input_value().startswith('Check sequence')
+    p.locator('#transcript').fill('Compare memory use across sequence lengths.')
+    click('Finish in margin')
+    p.wait_for_selector('.noteColumn .noteText:text("Compare memory")')
+    book=export('Export PDFN')
+    def cli(*args,stdin=None):
+        return subprocess.run(['node','cli/pdfn.mjs',*args],input=stdin,text=True,capture_output=True,check=True).stdout
+    notes=json.loads(cli('notes',book))['notes']
+    typed=next(n for n in notes if n.get('kind')=='text')
+    assert not typed['strokes'] and typed['text'].startswith('Compare memory')
+    updated=out/'updated.pdfn'
+    cli('edit',book,updated,typed['id'],'-',stdin='Memory use rises with sequence length.\nCheck the crossover point.')
+    assert 'crossover' in cli('search',updated,'crossover')
+    original=out/'original.pdf'
+    cli('original',updated,original)
+    assert original.read_bytes()==source.read_bytes()
+    assert json.loads(cli('notes',updated))['notes'][0]['strokes']==notes[0]['strokes']
+    # Use a clean document for the desktop example.
+    clean=out/'clean.pdfn'
+    example=out/'Attention Is All You Need.pdf'
+    example.write_bytes(source.read_bytes())
+    cli('import',example,clean)
+    first=out/'typed.pdfn'
+    cli('add',clean,first,'1','0.42','side','Sam Lee','Why does self-attention train faster? Each token can attend to the others in parallel.')
+    selected=out/'1706.03762.pdfn'
+    selected.unlink()
+    cli('add',first,selected,'1','0.51','inline','Sam Lee','Compare the cost of attention with recurrence in Table 1.')
+    click('Back')
+    click('Library')
+    click('Import PDFN')
+    p.wait_for_selector('.noteBody .noteText')
+    assert 'parallel' in p.locator('.noteColumn .noteText').inner_text()
+    p.locator('#viewport').evaluate('v=>v.scrollTop=0')
+    shot('TextNotes')
+    click('Edit text')
+    assert 'Table 1' in p.locator('#transcript').input_value()
+    assert p.locator('.writing .writingPad').count()==0
+    print('Text-only reader and desktop interchange passed')
     browser.close()

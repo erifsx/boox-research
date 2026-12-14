@@ -419,25 +419,26 @@ function captureLegacy(data,id,count){
  }
  if(changed)saveNotes(id,data)
 }
-function identity(insert=false){
+function identity(insert=''){
  dialog('Note author','<label>Display name<input id="author" maxlength="64" value="'+esc(author())+'" placeholder="Your name"></label>'+
  '<label class="opt"><input type="checkbox" id="autoText" '+(get('autoText',false)?'checked':'')+'> Transcribe handwriting when I tap Done</label>'+
  '<p>Transcription sends an image of the ink in this note to your ChatGPT plan. Your PDF stays on the device. You can edit the text yourself at any time.</p>'+
- button('setAuthor','Save preferences','','solid',insert?'insert':''))
+ button('setAuthor','Save preferences','','solid',insert))
 }
-function startInline(){
- if(!author()){identity(true);return}
- mode='Insert';tools()
+function startInline(typed=false){
+ if(!author()){identity(typed?'type':'insert');return}
+ mode=typed?'Type':'Insert';tools()
  toast('Tap the page where you want to write.')
 }
-function place(at){
+function place(at,typed=false){
  const n={id:crypto.randomUUID(),page,at:Math.min(1,Math.max(0,at)),author:author(),created:new Date().toISOString(),strokes:[],text:''}
+ if(typed)n.kind='text'
  notebook.notes.push(n)
  mode='Pan';tools();editNote(n)
 }
 function editNote(n){
  if(!author()){identity();return}
- if(n.author!==author()){place(n.at);return}
+ if(n.author!==author()){place(n.at,n.kind==='text');return}
  editor=n.id
  composeSheet(n.id)
 }
@@ -448,15 +449,25 @@ function strokePath(stroke){
 function noteBlock(n){
  const block=document.createElement('section')
  const editing=editor===n.id
+ const typed=n.kind==='text'&&!n.strokes.length
  block.className='inkNote'+(editing?' writing':'')
  block.dataset.note=n.id
  block.innerHTML='<div class="row between"><strong>'+esc(n.author)+' · '+esc((n.created||'').slice(0,10))+'</strong>'+
-  (editing?'<div class="row">'+button('inkUndo','Undo','undo','flat')+button('placeDone',inMargin(n)?'Finish inline':'Finish in margin','','',n.id)+button('finishInk','Done','','solid')+'</div>':
-   '<div class="row">'+button('placement',inMargin(n)?'Show inline':'Show in margin','','',n.id)+button('editInk',author()&&n.author!==author()?'Reply':'Expand','plus','flat',n.id)+'</div>')+'</div>'+
-  '<svg class="writingPad" xmlns="http://www.w3.org/2000/svg" aria-label="Handwriting"></svg>'+
-  (editing?'<label>Searchable text<textarea id="transcript" rows="2" placeholder="Type or correct the transcript">'+esc(n.text)+'</textarea></label>'+
-    '<div class="actions">'+button('transcribe','Transcribe ink','spark')+button('moreInk','More room','plus','flat')+button('deleteInk','Delete note','','flat danger')+'</div>':
+  (editing?'<div class="row">'+(typed?'':button('inkUndo','Undo','undo','flat'))+button('placeDone',inMargin(n)?'Finish inline':'Finish in margin','','',n.id)+button('finishInk','Done','','solid')+'</div>':
+   '<div class="row">'+button('placement',inMargin(n)?'Show inline':'Show in margin','','',n.id)+button('editInk',author()&&n.author!==author()?'Reply':typed?'Edit text':'Expand',typed?'':'plus','flat',n.id)+'</div>')+'</div>'+
+  (typed?'':'<svg class="writingPad" xmlns="http://www.w3.org/2000/svg" aria-label="Handwriting"></svg>')+
+  (editing?'<label>'+(typed?'Text note':'Searchable text')+'<textarea id="transcript" rows="'+(typed?4:2)+'" placeholder="'+(typed?'Type your note…':'Type or correct the transcript')+'">'+esc(n.text)+'</textarea></label>'+
+    '<div class="actions">'+(typed?'':button('transcribe','Transcribe ink','spark')+button('moreInk','More room','plus','flat'))+button('deleteInk','Delete note','','flat danger')+'</div>':
     '<div class="noteText">'+esc(n.text)+'</div>')
+ if(!editing)block.onclick=e=>{if(!e.target.closest('button,label,select'))editNote(n)}
+ if(typed){
+   if(!editing)return block
+   const field=block.querySelector('#transcript')
+   function fit(){field.style.height='auto';field.style.height=(field.scrollHeight+4)+'px'}
+   field.oninput=()=>{n.text=field.value;fit();persist()}
+   requestAnimationFrame(()=>{if(field.isConnected){fit();field.focus({preventScroll:true})}})
+   return block
+ }
  const pad=block.querySelector('svg.writingPad')
  function pathFor(stroke){
    const path=document.createElementNS('http://www.w3.org/2000/svg','path')
@@ -488,10 +499,7 @@ function noteBlock(n){
    pad.style.aspectRatio='1000 / '+Math.max(1,height)
  }
  size()
- if(!editing){
-   block.onclick=e=>{if(!e.target.closest('button,label,select'))editNote(n)}
-   return block
- }
+ if(!editing)return block
  const transcript=block.querySelector('textarea')
  transcript.oninput=()=>{n.text=transcript.value;n.manual=!!n.text;persist()}
  let active=null,path,stroke
@@ -616,7 +624,7 @@ function searchNotes(){
  $('findNote').oninput=update;update()
 }
 function exportMenu(){
- dialog('Export paper','<p>PDFN keeps your original PDF, editable ink, authors and transcripts. Force rendering to show notes in standard viewers.</p>'+
+ dialog('Export paper','<p>PDFN keeps your original PDF, typed notes, editable ink, authors and transcripts. Force rendering to show notes in standard viewers.</p>'+
  '<label>Note layout<select id="outLayout"><option value="saved">As placed in notebook</option><option value="inline">Split page</option><option value="side">Alongside</option></select></label>'+
  '<label class="opt"><input id="force" type="checkbox" checked> Force visible notes in PDFN</label>'+
  '<div class="actions">'+button('exportFile','Export PDFN','','solid','pdfn')+button('exportFile','Rendered PDF','','','render')+button('exportFile','Original PDF','','','original')+'</div>')
@@ -647,7 +655,7 @@ async function openPaper(p,read){
  }finally{opening=false}
 }
 function tools(){
- $('tools').innerHTML=['Pan','Pen','Highlight'].map((t,i)=>button('mode',t,['','pen','mark'][i],mode===t?'active':'flat',t)).join('')+button('undo','Undo','undo','flat')+button('note',get(markKey()+'note','')?'View note':'Note','note','flat')+button('insert','Inline note','plus',mode==='Insert'?'active':'flat')+button('layout',layout()==='inline'?'Alongside':'Split page','','flat')+button('findNote','Find notes','','flat')+button('preferences','Author','','flat')+button('zoom',zoom===1?'150%':zoom===1.5?'200%':'Fit')
+ $('tools').innerHTML=['Pan','Pen','Highlight'].map((t,i)=>button('mode',t,['','pen','mark'][i],mode===t?'active':'flat',t)).join('')+button('undo','Undo','undo','flat')+button('note',get(markKey()+'note','')?'View note':'Note','note','flat')+button('type','Text note','',mode==='Type'?'active':'flat')+button('insert','Inline note','plus',mode==='Insert'?'active':'flat')+button('layout',layout()==='inline'?'Alongside':'Split page','','flat')+button('findNote','Find notes','','flat')+button('preferences','Author','','flat')+button('zoom',zoom===1?'150%':zoom===1.5?'200%':'Fit')
  for(const layer of document.querySelectorAll('#marks,.fragment'))layer.style.touchAction=mode==='Pan'?'auto':'none'
  $('viewport').style.height=(innerHeight-app.querySelector('.bar').offsetHeight-app.querySelector('footer').offsetHeight)+'px'
 }
@@ -692,14 +700,14 @@ async function render(){
      const x=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))
      const y=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))
      const source=Math.min(1,((+layer.dataset.from||0)+y*layer.height)/paperHeight)
-     if(mode==='Insert'){place(source);return}
+     if(mode==='Insert'||mode==='Type'){place(source,mode==='Type');return}
      marks.at(-1).push([+x.toFixed(5),+source.toFixed(5)])
      redraw();paintSlices()
    }
    const paperHeight=canvas.height
    layer.onpointerdown=e=>{
      if(!context||mode==='Pan'||active!==null||e.width>28)return
-     if(mode==='Insert'){add(e);return}
+     if(mode==='Insert'||mode==='Type'){add(e);return}
      active=e.pointerId;layer.setPointerCapture(active);marks.push([mode]);add(e)
    }
    layer.onpointermove=e=>{if(active===e.pointerId)add(e)}
@@ -774,13 +782,14 @@ document.addEventListener('click',async e=>{
  case 'turn':if(page+Number(v)>0&&page+Number(v)<=doc.numPages){page+=Number(v);await render()}break
  case 'jump':dialog('Go to page','<input id="num" type="number" value="'+page+'">'+button('go','Go'));break
  case 'go':{const n=Number($('num').value);if(Number.isInteger(n)&&n>=1&&n<=doc.numPages){page=n;panel.close();await render()}break}
+ case 'type':startInline(true);break
  case 'insert':startInline();break
  case 'preferences':identity();break
  case 'setAuthor':{
  const name=$('author').value.trim()
  if(!name){$('author').focus();return}
  put('pdfnAuthor',name);put('autoText',$('autoText').checked);panel.close()
- if(current){editor=null;mode='Pan';tools();composeSheet();if(v==='insert')startInline()}
+ if(current){editor=null;mode='Pan';tools();composeSheet();if(v==='insert'||v==='type')startInline(v==='type')}
  break}
  case 'editInk':editNote(noteAt(v));break
  case 'placement':togglePlacement(noteAt(v));composeSheet(v);break
@@ -788,7 +797,7 @@ document.addEventListener('click',async e=>{
  case 'finishInk':await finishInk();break
  case 'transcribe':await finishInk(true);break
  case 'approveInk':panel.close();await finishInk(true,true);break
- case 'deleteInk':dialog('Delete this note?', '<p>Remove the handwriting and transcript from this copy.</p>'+button('eraseInk','Delete note','','erase',editor));break
+ case 'deleteInk':dialog('Delete this note?', '<p>Remove this note and its contents from this copy.</p>'+button('eraseInk','Delete note','','erase',editor));break
  case 'eraseInk':
  panel.close()
  if(v==='legacy-'+page)localStorage.removeItem(markKey()+'note')

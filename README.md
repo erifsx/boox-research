@@ -1,4 +1,4 @@
-# Folio Ink 0.11
+# Folio Ink 0.12
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
 
@@ -12,12 +12,20 @@ Portrait renders of the bundled interface in Chromium at 1860 × 2480. The brief
 
 ## Try it
 
-1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.11/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `14d9805ce535bbb07978a71f970a251d4789c78116616392d9c64945a4d4577e`.
+1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.12/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `555292b4ed3bc76cb7f2b8eded09abbf0f0017bb729848e318d708227cacd1ae`.
 2. The sample edition starts with three older papers. Tap Refresh to fetch up to 40 newest submissions across the selected topics. Tap + Topics to replace the AI, language and machine learning categories with your categories or search phrases. Topics are combined with OR. Filters apply within this batch. arXiv updates on its own publication schedule.
 3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. Use Pan to scroll, the percentage button to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes the last stroke on that page. Note stores one editable note per page.
 4. New downloads get a PDFN notebook automatically. Existing downloads convert on opening. Keep exported backups because uninstalling or clearing app storage removes the library and edits. Large papers can exceed device memory. The download cap is 100 MB. The reader uses WebView ink without native Boox pen acceleration.
 
 ## PDFN notebooks
+
+Choose **Text note**, tap a point on the page and type. Use **Done** or **Finish in margin**, then **Edit text** to revise. These notes are searchable and need no pen, transcription or network access. [See typed notes](docs/TextNotes.png).
+
+On desktop, the [PDFN CLI](PDFN.md#desktop-cli) can add or edit text-only notes. For example, to add a margin note halfway down page 2 of an exported notebook, run the following from the extracted CLI folder.
+
+```sh
+node cli/pdfn.mjs add book.pdfn updated.pdfn 2 0.5 side "Sam Lee" "Check the baseline."
+```
 
 Tap **Inline note**. Set your display name on first use, then tap the gap between the lines where you want room. The lower page moves down. Write in the lined space. As you approach the bottom the pad grows, or tap **More room**. Scroll from the edge of the pad. Tap **Done** to collapse unused space. Tap a note to expand it and keep writing. Choose **Finish in margin** while writing, or **Show in margin** on a saved note. **Show inline** returns it to its original position. While you write, notes temporarily appear inline to give you the full page width. **Done** restores the saved arrangement. The toolbar’s **Alongside** and **Split page** controls change the default for notes without an individual placement.
 
@@ -29,7 +37,7 @@ Use **Author** to change the display name or turn on automatic transcription whe
 
 Use **Export** to choose the exact original, editable PDFN or a rendered PDF. **Force visible notes in PDFN** is on by default. Turn it off to leave ordinary viewer pages unmarked while keeping notes embedded. **Library → Import PDFN** opens an independent editable copy. Notes by another author have a **Reply** action which inserts a separate note at the same point. Author names are self-reported. There is no online sharing or synchronization.
 
-[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.11/pdfn-cli.zip) · [Format and command reference](PDFN.md)
+[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.12/pdfn-cli.zip) · [Format and command reference](PDFN.md)
 
 | Growing writing area | Inline | Alongside | Two authors |
 |---|---|---|---|
@@ -41,7 +49,7 @@ Folio Ink, the PDFN implementation and CLI are open source under [Apache 2.0](LI
 
 ## AI on the Boox
 
-Install v0.11 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
+Install v0.12 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
 
 1. Open the sliders in the top right or choose **Summarize with AI** or **Paper chat** on a paper.
 2. Tap **Continue with ChatGPT**, complete authorization in your system browser and allow ChatGPT plan usage. Return to Folio Ink after the browser callback. If Android stopped the app, start sign-in again. Use the saved account button for later sign-ins.

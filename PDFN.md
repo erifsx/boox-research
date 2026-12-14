@@ -8,7 +8,10 @@ Use Node.js 22.7+ or 24. Extract the entire CLI zip, keeping the assets folder b
 
 ```sh
 node cli/pdfn.mjs import source.pdf book.pdfn
-node cli/pdfn.mjs notes book.pdfn
+node cli/pdfn.mjs add book.pdfn typed.pdfn 1 0.42 side "Sam Lee" "Compare with Table 1."
+node cli/pdfn.mjs notes typed.pdfn
+# Replace NOTE_ID with the note's id from the preceding command.
+node cli/pdfn.mjs edit typed.pdfn revised.pdfn NOTE_ID - < revision.txt
 node cli/pdfn.mjs search book.pdfn "attention"
 node cli/pdfn.mjs original book.pdfn untouched.pdf
 node cli/pdfn.mjs render book.pdfn as-placed.pdf
@@ -17,7 +20,11 @@ node cli/pdfn.mjs render book.pdfn margin.pdf side
 node cli/pdfn.mjs force book.pdfn visible.pdfn inline
 ```
 
-Use distinct destination paths. The CLI refuses to overwrite existing files. `render` produces a presentation PDF. `force` additionally retains the original and the editable payload in PDFN. `notes` writes the manifest as JSON. Search matches transcript or author, case-insensitively. Import initializes an unannotated document. The renderer and CLI share assets/pdfn.mjs with the Android reader.
+For a keyboard-only workflow, use `add` with the input and output paths, page number starting at 1, vertical position from 0 (top) to 1 (bottom), placement (`inline` or `side`), author and text. Use `edit` with the paths, note ID and replacement text. Both commands accept `-` as the text argument to read UTF-8 standard input, including paragraphs. Edits retain attribution and placement. The CLI refuses to replace handwritten notes. Open the resulting file with **Library → Import PDFN** and choose the same display name to continue editing. Each import creates a separate copy.
+
+Text-only notes use `"kind":"text"`, a `text` string and an empty `strokes` array. Readers can display them without handwriting recognition. The optional kind field leaves PDFN 1 compatible with earlier readers. The CLI renders a visible preview and keeps the original PDF and editable data.
+
+Use distinct destination paths. The CLI refuses to overwrite existing files. `render` produces a presentation PDF. `force` additionally retains the original and the editable payload in PDFN. `notes` writes the manifest as JSON. Search matches typed text, transcript or author, case-insensitively. Import initializes an unannotated document. The renderer and CLI share assets/pdfn.mjs with the Android reader.
 
 ## Container
 

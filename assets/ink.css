@@ -120,7 +120,7 @@ dialog:has(#log) #account{gap:4px}
 .writing .writingPad{touch-action:none;cursor:crosshair}
 .opt{display:flex;gap:12px;align-items:center}
 .opt input{width:24px;height:24px;min-height:24px;margin:0;accent-color:var(--green)}
-.tools{gap:2px}.tools button{font-size:15px;padding:6px 9px;min-height:43px}
+.tools{gap:2px}.tools button{font-size:15px;padding:6px 5px;min-height:43px}
 #viewport{overflow-anchor:none}
 .writing>.row{position:sticky;top:0;background:#f2f7f2;z-index:1}
 .writing{padding-right:36px}
