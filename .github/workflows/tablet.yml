@@ -1,7 +1,7 @@
 name: Android tablet QA
 on:
   push:
-    branches: [qa/tablet-v0.25]
+    branches: [qa/tablet-v0.26]
 permissions:
   contents: write
 jobs:
@@ -18,8 +18,8 @@ jobs:
       - name: Prepare official Android emulator and release
         run: |
           mkdir results
-          curl -fsSL --retry 3 https://github.com/erifsx/boox-research/releases/download/v0.24/FolioInk.apk -o app.apk
-          echo 'fd714e72366b85149982d8c2881a05d6201c7a44d078ec3e3dd2d4948cb0b23d  app.apk' | sha256sum -c -
+          curl -fsSL --retry 3 https://github.com/erifsx/boox-research/releases/download/v0.25/FolioInk.apk -o app.apk
+          echo 'f3efcb7098b52d437dd37ac26a6600dd75b1fcb98d0451445060f49e12277785  app.apk' | sha256sum -c -
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
@@ -58,17 +58,9 @@ jobs:
           adb shell input keyevent 82
           adb shell dumpsys webviewupdate | head -15
           adb install --no-streaming -r app.apk || { sleep 12; adb install --no-streaming -r app.apk; }
-          echo 'f3efcb7098b52d437dd37ac26a6600dd75b1fcb98d0451445060f49e12277785  candidate.apk' | sha256sum -c -
+          echo 'bcfed100722e417c121a6ccda101cfb2b05e9a17d9157250060f9d790848fdad  candidate.apk' | sha256sum -c -
           adb install --no-streaming -r candidate.apk || { sleep 12; adb install --no-streaming -r candidate.apk; }
           adb shell dumpsys package io.erifsx.folioink.reader | grep versionName
-          adb shell mkdir -p /sdcard/Download
-          echo '<h1>A study of memory</h1><p>How do readers retain information? Every new experiment begins with a question worth revisiting. We compare two approaches to note taking during a study of memory.</p><p>The next day, readers return to the same passage and try to explain what they remember.</p>' > Sample.html
-          for attempt in {1..12}; do
-            adb push Sample.html /sdcard/Download/Sample.html && break
-            sleep 5
-          done
-          adb shell test -s /sdcard/Download/Sample.html
-          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/Sample.html
       - name: Test installed APK
         run: |
           set -o pipefail
