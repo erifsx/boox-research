@@ -1,10 +1,18 @@
-# Folio Ink 0.28
+# Folio Ink 0.29
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
 
 [Design audit and before-and-after comparison](DESIGN.md)
 
-**Updating from 0.18 through 0.27** — Install the APK over Folio Reader to keep your library.
+**Updating from 0.18 through 0.28** — Install the APK over Folio Reader to keep your library.
+
+### Pinch to zoom in 0.29
+
+In **Pan**, spread two fingers over a passage to enlarge it up to 300%. Pinch inward to return to **Fit width**. The page follows the midpoint of your fingers within its scroll limits. The footer shows the current percentage and offers fixed zoom levels. You can keep the toolbar hidden.
+
+While enlarged, drag with one finger to pan and use **Highlight** to select text. Return to fit width for finger drag highlighting, edge taps and swipe turns. Finish editing a note before zooming.
+
+[Zoomed page](docs/reader/tablet/pinch29.png) · [Fit width](docs/reader/tablet/fit29.png) · [Android tablet test](https://github.com/erifsx/boox-research/actions/runs/49417412165)
 
 ### Drag to highlight in 0.28
 
@@ -73,9 +81,9 @@ Earlier portrait renders of the bundled interface in Chromium at 1860 × 2480. T
 
 ## Try it
 
-1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.28/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `81f78c494a046201937bfed45b3543eb86765ae58061d36b8da68042e5946be1`.
+1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.29/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `fadefba8088bdfb267fd11d69b3e4bf29692167526267cffe3da5138076cfbbb`.
 2. The sample edition starts with three older papers. Tap Refresh to fetch up to 40 newest submissions across the selected topics. Tap + Topics to replace the AI, language and machine learning categories with your categories or search phrases. Topics are combined with OR. Filters apply within this batch. arXiv updates on its own publication schedule.
-3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. At **Fit width** in **Pan**, tap the right edge or flick left to advance. Tap the left edge or flick right to go back. Use one finger on the paper. The outer 10% on each side accepts taps (48–96 CSS pixels). Vertical swipes scroll. When zoomed in, drag to pan in either direction. Page gestures are disabled while editing or using annotation tools. Use the footer menu to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes recent ink or a highlight without attached notes. Tap near the center in Pan to show or hide the tools.
+3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. At **Fit width** in **Pan**, tap the right edge or flick left to advance. Tap the left edge or flick right to go back. Use one finger on the paper. The outer 10% on each side accepts taps (48–96 CSS pixels). Vertical swipes scroll. When zoomed in, drag to pan in either direction. Page gestures are disabled while editing or using annotation tools. Pinch in Pan mode or use the footer menu to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes recent ink or a highlight without attached notes. Tap near the center in Pan to show or hide the tools.
 4. New downloads get a PDFN notebook automatically. Existing downloads convert on opening. Keep exported backups because uninstalling or clearing app storage removes the library and edits. Large papers can exceed device memory. The download cap is 100 MB. The reader uses WebView ink without native Boox pen acceleration.
 
 ## Books, articles and Word documents
@@ -198,7 +206,7 @@ Recognition starts **one second** after lifting the pen. Each new stroke restart
 
 Use **Notebook → Export** to choose the exact original, editable PDFN or a rendered PDF. **Force visible notes in PDFN** is on by default. Turn it off to leave ordinary viewer pages unmarked while keeping notes embedded. **Library → Import file** opens an independent editable copy. Notes by another author have a **Reply** action which inserts a separate note at the same point. Author names are self-reported. Sync imports separate copies. It does not merge annotations.
 
-[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.28/pdfn-cli.zip) · [Format and command reference](PDFN.md)
+[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.29/pdfn-cli.zip) · [Format and command reference](PDFN.md)
 
 | Growing writing area | Inline | Alongside | Two authors |
 |---|---|---|---|

@@ -1247,18 +1247,10 @@ async function openPaper(p,read){
  <footer>
  <button class="flat" data-a="nav" aria-controls="readerNav" aria-expanded="false" aria-label="Reading tools">${icon('menu')}</button>
  <div class="pages">${button('turn','Prev','back','flat','-1')}${button('jump',page+' / '+doc.numPages,'','', 'jump')}${button('turn','Next','next','flat','1')}</div>
- <div class="readerDisplay"><button class="flat" data-a="light" aria-label="Reading light" title="Reading light">${icon('sun')}</button><select id="zoom" aria-label="Page zoom"><option value="1">Fit width</option><option value="1.5">150%</option><option value="2">200%</option></select></div></footer>`
+ <div class="readerDisplay"><button class="flat" data-a="light" aria-label="Reading light" title="Reading light">${icon('sun')}</button><select id="zoom" aria-label="Page zoom"><option value="1">Fit width</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option></select></div></footer>`
  bindPageGestures($('viewport'))
  $('viewport').addEventListener('scroll',hidePassage)
  put('pages'+p.id,doc.numPages)
- $('zoom').onchange=async()=>{
-   const viewport=$('viewport'),ratio=$('zoom').value/zoom
-   const y=(viewport.scrollTop+viewport.clientHeight/2)*ratio
-   const x=(viewport.scrollLeft+viewport.clientWidth/2)*ratio
-   zoom=Number($('zoom').value)
-   await render()
-   viewport.scrollTo(x-viewport.clientWidth/2,y-viewport.clientHeight/2)
- }
  await render()
  }finally{opening=false}
 }
@@ -1271,6 +1263,86 @@ function showNav(visible){
  tools()
 }
 const turnDistance=viewport=>Math.min(96,Math.max(48,viewport.clientWidth*.10))
+const rasterWidth=width=>Math.min(width*Math.max(devicePixelRatio,2),3200)
+function bindZoom(viewport,enabled){
+ const sheet=$('sheet'),menu=$('zoom')
+ let pinch,frame
+ // Anchor inside a particular page fragment. Inline notes can change height
+ // independently of the PDF when the available width changes.
+ function anchorAt(x,y){
+   const target=document.elementFromPoint(x,y)?.closest('.fragment,.inkNote')||sheet
+   const r=target.getBoundingClientRect()
+   return {target,u:(x-r.left)/r.width,v:(y-r.top)/r.height}
+ }
+ function resize(anchor,scale,x,y){
+   sheet.style.width=viewport.clientWidth*scale+'px'
+   const r=anchor.target.getBoundingClientRect()
+   viewport.scrollBy(r.left+anchor.u*r.width-x,r.top+anchor.v*r.height-y)
+ }
+ function apply(scale){
+   const change=zoom!==scale
+   zoom=scale
+   menu.querySelector('[data-custom]')?.remove()
+   menu.value=String(scale)
+   if(!menu.value){
+     const option=new Option(Math.round(scale*100)+'%',String(scale),false,true)
+     option.dataset.custom=''
+     menu.add(option)
+   }
+   if(!change)return
+   // Keep the current raster when both zoom levels hit the tablet memory cap.
+   if(context&&Math.abs($('paper').width-rasterWidth(viewport.clientWidth*scale))<1){
+     tools();composeSheet()
+   }else render(true).catch(e=>toast(e.message))
+ }
+ menu.onchange=()=>{
+   const r=viewport.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2
+   const scale=Number(menu.value)
+   resize(anchorAt(x,y),scale,x,y)
+   apply(scale)
+ }
+ function pair([a,b]){
+   return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,
+     distance:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
+ }
+ function preview(){
+   frame=0
+   if(pinch?.id===renderId)resize(pinch.anchor,pinch.scale,pinch.x,pinch.y)
+ }
+ function finish(e){
+   if(!pinch)return
+   cancelAnimationFrame(frame);frame=0
+   const p=pinch
+   pinch=null
+   if(p.id!==renderId||!p.moved)return
+   if(e.type==='touchcancel'||e.touches.length>2){
+     resize(p.anchor,zoom,p.initial.x,p.initial.y)
+     return
+   }
+   resize(p.anchor,p.scale,p.x,p.y)
+   apply(p.scale)
+ }
+ viewport.addEventListener('touchstart',e=>{
+   if(e.touches.length>2){finish(e);return}
+   if(e.touches.length!==2||!enabled())return
+   if(e.cancelable)e.preventDefault()
+   hidePassage()
+   const initial=pair(e.touches)
+   if(initial.distance<12)return
+   pinch={initial,id:renderId,anchor:anchorAt(initial.x,initial.y)}
+ },{passive:false})
+ viewport.addEventListener('touchmove',e=>{
+   if(!pinch||e.touches.length!==2)return
+   if(e.cancelable)e.preventDefault()
+   const {x,y,distance}=pair(e.touches)
+   if(!pinch.moved&&Math.abs(distance-pinch.initial.distance)<8)return
+   const scale=Math.max(1,Math.min(3,Math.round(100*zoom*distance/pinch.initial.distance)/100))
+   Object.assign(pinch,{x,y,scale,moved:true})
+   if(!frame)frame=requestAnimationFrame(preview)
+ },{passive:false})
+ viewport.addEventListener('touchend',finish)
+ viewport.addEventListener('touchcancel',finish)
+}
 function bindPageGestures(viewport){
  let start=null
  function edge(x){
@@ -1279,6 +1351,7 @@ function bindPageGestures(viewport){
    return x<bounds.left+width?-1:x>bounds.right-width?1:0
  }
  const enabled=()=>context&&mode==='Pan'&&!editor&&!panel.open&&!picker.open
+ bindZoom(viewport,enabled)
  viewport.addEventListener('pointerdown',e=>{
    start=null
    if(!e.isPrimary||e.button!==0||e.width>28||!enabled()||
@@ -1318,7 +1391,7 @@ async function turnPage(step){
 }
 function tools(){
  // Reserve only horizontal gestures. Android still handles vertical scrolling.
- $('viewport').style.touchAction=zoom===1&&mode==='Pan'&&!editor?'pan-y':'auto'
+ $('viewport').style.touchAction=zoom===1&&mode==='Pan'&&!editor?'pan-y':'pan-x pan-y'
  const group=html=>'<div class="toolGroup">'+html+'</div>'
  $('tools').innerHTML=group(['Pan','Pen','Highlight'].map((t,i)=>button('mode',t,['pan','pen','mark'][i],mode===t?'active':'flat',t)).join('')+button('undo','Undo','undo','flat'))+
  group(button('notebook','Notebook','note','flat'))
@@ -1330,7 +1403,7 @@ function tools(){
  $('viewport').style.height=(innerHeight-app.querySelector('.bar').offsetHeight-app.querySelector('footer').offsetHeight)+'px'
 }
 const markKey=()=>current.id+'#'+page
-async function render(){
+async function render(resizing=false){
  hidePassage();selected=null
  const id=++renderId
  $("viewport").setAttribute('aria-busy','true')
@@ -1341,14 +1414,14 @@ async function render(){
  const pdfPage=await doc.getPage(page)
  if(id!==renderId)return
  const width=$('viewport').clientWidth*zoom
- const vp=pdfPage.getViewport({scale:Math.min(width*Math.max(devicePixelRatio,2),3200)/pdfPage.getViewport({scale:1}).width})
+ const vp=pdfPage.getViewport({scale:rasterWidth(width)/pdfPage.getViewport({scale:1}).width})
  const canvas=document.createElement('canvas')
  canvas.id='paper';canvas.width=vp.width;canvas.height=vp.height
- $('marks').style.visibility='hidden'
+ if(!resizing)$('marks').style.visibility='hidden'
  await pdfPage.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise
  if(id!==renderId)return
  $('paper').replaceWith(canvas);$('sheet').style.width=width+'px'
- $('viewport').scrollTo(0,0)
+ if(!resizing)$('viewport').scrollTo(0,0)
  const ink=$('marks')
  ink.width=canvas.width;ink.height=canvas.height;ink.style.visibility=''
  const words=await pdfWords(pdfPage,page,pdfjs).catch(()=>[])
@@ -1356,7 +1429,8 @@ async function render(){
  ink.words=words
  marks=notebook.marks[page]||[];context=pdfPage
  let draft=null
- const history=[]
+ const history=resizing&&ink.pageHistory?ink.pageHistory:[]
+ ink.pageHistory=history
  function redraw(){
    const ctx=ink.getContext('2d')
    ctx.clearRect(0,0,ink.width,ink.height)

@@ -1,5 +1,5 @@
 """Exercise Chromium's native touch dispatch. Pass the 15-page sample PDF as argv[1]."""
-import mimetypes, sys
+import mimetypes, sys, time
 from playwright.sync_api import sync_playwright
 
 def route(r):
@@ -22,9 +22,12 @@ with sync_playwright() as pw:
     def click(name):
         p.get_by_role('button',name=name,exact=True).first.click()
     def swipe(dx,dy=0,two=False):
+        # Chromium uses event timestamps to distinguish flicks from selection.
+        # Fix the duration instead of including test-host scheduling delays.
+        begin=time.time()-.16
         def send(kind,t):
             points=[dict(x=465+t*dx,y=560+t*dy+i*120,id=i+1) for i in range(2 if two else 1)]
-            session.send('Input.dispatchTouchEvent',dict(type=kind,touchPoints=[] if kind=='touchEnd' else points))
+            session.send('Input.dispatchTouchEvent',dict(type=kind,timestamp=begin+.16*t,touchPoints=[] if kind=='touchEnd' else points))
         send('touchStart',0)
         for i in range(1,9):
             send('touchMove',i/8)
@@ -40,6 +43,35 @@ with sync_playwright() as pw:
     check(1)
     nav=p.locator('#readerNav')
     assert nav.is_hidden() and not p.get_by_text('Read only').count()
+    def pinch(start,end,cancel=False):
+        def send(kind,radius):
+            points=[dict(x=360+sign*radius,y=520+sign*radius*.5,id=i+1) for i,sign in enumerate([-1,1])]
+            session.send('Input.dispatchTouchEvent',dict(type=kind,touchPoints=points if radius else []))
+        send('touchStart',start)
+        for i in range(1,9):send('touchMove',start+(end-start)*i/8)
+        send('touchCancel' if cancel else 'touchEnd',0)
+        p.wait_for_timeout(100)
+    def zoomed(scale,num=1,hidden=True):
+        check(num)
+        value=p.locator('#zoom').input_value()
+        assert abs(float(value)-scale)<.011,(value,scale)
+        assert abs(p.locator('#sheet').bounding_box()['width']-930*scale)<11
+        assert nav.is_hidden()==hidden and not p.locator('#passage').count()
+        assert p.evaluate('visualViewport.scale')==1
+    def center():
+        r=p.locator('#sheet').bounding_box()
+        return ((360-r['x'])/r['width'],(520-r['y'])/r['height'])
+    initial=center()
+    pinch(100,175,True)
+    zoomed(1)
+    pinch(100,175)
+    zoomed(1.75)
+    assert max(abs(a-b) for a,b in zip(center(),initial))<.005,(center(),initial)
+    pinch(100,220)
+    zoomed(3)
+    pinch(240,60)
+    zoomed(1)
+    print('Pinch anchor, arbitrary zoom, limits and cancellation passed')
     # Start directly on words with no toolbar action, in both directions.
     x,y,end=p.locator('#marks').evaluate("""el=>{
         const r=el.getBoundingClientRect()
@@ -150,10 +182,18 @@ with sync_playwright() as pw:
     p.locator("#viewport").evaluate("v=>v.scrollTop=0")
     edge(890,14)
     swipe(-240)
+    pinch(100,160)
+    assert p.locator('#zoom').input_value()=='1'
     assert p.locator('#transcript').input_value()=='Keep this note'
     click('Done')
     p.wait_for_selector('.noteText')
     p.locator('#viewport').evaluate('v=>v.scrollTop=0')
+    hidden=nav.is_hidden()
+    pinch(100,150)
+    zoomed(1.5,14,hidden)
+    assert p.locator('.noteText').inner_text()=='Keep this note'
+    pinch(180,90)
+    zoomed(1,14,hidden)
     swipe(-240)
     check(15)
     swipe(240)
