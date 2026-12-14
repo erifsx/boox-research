@@ -120,7 +120,7 @@ public class Main extends Activity {
         if(!url.getProtocol().equals("https") || url.getUserInfo()!=null)throw new IOException("Use an HTTPS address");
         HttpURLConnection c=(HttpURLConnection)url.openConnection();
         try {
-            c.setRequestProperty("User-Agent","FolioInk/0.29 (personal arXiv reader)");
+            c.setRequestProperty("User-Agent","FolioInk/0.30 (personal arXiv reader)");
             c.setConnectTimeout(20000);
             c.setReadTimeout(60000);
             int status=c.getResponseCode();
@@ -241,6 +241,21 @@ public class Main extends Activity {
         return id;
     }
     class Bridge {
+        @JavascriptInterface public void readingFullscreen(boolean enabled){
+            runOnUiThread(()->{
+                android.view.WindowInsetsController bars=getWindow().getInsetsController();
+                if(bars==null)return;
+                int types=android.view.WindowInsets.Type.systemBars();
+                if(enabled){
+                    bars.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    bars.hide(types);
+                }else{
+                    bars.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_BARS_BY_SWIPE);
+                    bars.show(types);
+                }
+            });
+        }
+
         @JavascriptInterface public void request(int key,String op,String data){
             if(op.equals("light")){
                 runOnUiThread(()->{

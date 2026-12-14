@@ -43,6 +43,12 @@ with sync_playwright() as pw:
     check(1)
     nav=p.locator('#readerNav')
     assert nav.is_hidden() and not p.get_by_text('Read only').count()
+    def controls(visible):
+        for selector in ['#readerNav','#tools','footer','#ribbon','#zoom','[data-a=light]']:
+            assert p.locator(selector).is_visible()==visible,selector
+        if not visible:
+            assert p.locator('#viewport').bounding_box()['height']==p.viewport_size['height']
+    controls(False)
     def pinch(start,end,cancel=False):
         def send(kind,radius):
             points=[dict(x=360+sign*radius,y=520+sign*radius*.5,id=i+1) for i,sign in enumerate([-1,1])]
@@ -56,6 +62,7 @@ with sync_playwright() as pw:
         value=p.locator('#zoom').input_value()
         assert abs(float(value)-scale)<.011,(value,scale)
         assert abs(p.locator('#sheet').bounding_box()['width']-930*scale)<11
+        controls(not hidden)
         assert nav.is_hidden()==hidden and not p.locator('#passage').count()
         assert p.evaluate('visualViewport.scale')==1
     def center():
@@ -116,19 +123,23 @@ with sync_playwright() as pw:
     edge(40,1)
     assert nav.is_hidden()
     edge(465,1)
-    assert nav.is_visible()
+    controls(True)
     edge(465,1)
-    assert nav.is_hidden()
+    controls(False)
     edge(465,1)
     assert nav.is_visible()
     edge(890,2)
-    assert nav.is_hidden()
+    controls(False)
     edge(40,1)
     for move,delay in [(0,450),(-32,20)]:
         for action,x in [('touchStart',890),('touchMove',890+move),('touchMove',890),('touchEnd',890)]:
             session.send('Input.dispatchTouchEvent',dict(type=action,touchPoints=[] if action=='touchEnd' else [dict(x=x,y=560)]))
             if action=='touchStart':p.wait_for_timeout(delay)
         check(1)
+    # With no footer, the entire page now fits on the tall tablet.
+    p.set_viewport_size(dict(width=930,height=1030))
+    p.wait_for_function("()=>document.querySelector('#viewport').clientHeight===1030")
+    controls(False)
     for dx,dy,two in [(220,0,False),(-25,0,False),(-200,150,False),(-230,0,True),(0,-220,False)]:
         swipe(dx,dy,two)
         check(1)
@@ -140,7 +151,7 @@ with sync_playwright() as pw:
     edge(890,2)
     swipe(270)
     check(1)
-    click('Reading tools')
+    edge(465,1)
     p.locator('#zoom').select_option('1.5')
     p.wait_for_function("()=>document.querySelector('#sheet').clientWidth>1200")
     check(1)
@@ -148,6 +159,15 @@ with sync_playwright() as pw:
     swipe(-200)
     check(1)
     assert p.locator('#viewport').evaluate('v=>v.scrollLeft')>0
+    p.locator('#viewport').evaluate('v=>v.scrollTo(170,260)')
+    edge(465,1)
+    controls(False)
+    p.set_viewport_size(dict(width=930,height=1240))
+    p.wait_for_function("()=>document.querySelector('#viewport').clientHeight===1240")
+    assert p.locator('#viewport').evaluate('v=>[v.scrollLeft,v.scrollTop]')==[170,260]
+    edge(465,1)
+    controls(True)
+    print('Toolbar toggle and system bar height changes preserve zoomed scroll position')
     p.locator('#zoom').select_option('1')
     p.wait_for_function("()=>document.querySelector('#sheet').clientWidth===930")
     check(1)

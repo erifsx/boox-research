@@ -17,8 +17,9 @@ with sync_playwright() as pw:
     p.add_init_script("""window.Ink={request(k,op,data){reply(k,true,op==='search'?'<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>https://arxiv.org/abs/1706.03762v1</id><title>Test paper</title><category term="cs.CL"/><author><name>Tester</name></author><summary>Test abstract</summary><published>2017-06-12</published></entry></feed>':data)}}""")
     p.goto('https://appassets.androidplatform.net/index.html')
     def click(title):
-        if title in ['Back','Paper chat','Reading preferences','Notebook','Highlight'] and p.locator('#readerNav[hidden]').count():
-            p.get_by_role('button',name='Reading tools',exact=True).click()
+        if title in ['Back','Paper chat','Reading preferences','Notebook','Highlight','Next','Prev','Bookmark page','Remove bookmark'] and p.locator('#readerNav[hidden]').count():
+            p.wait_for_selector('#viewport[aria-busy=false]')
+            p.locator('#viewport').click(position={'x':150,'y':45})
         if title in ['Note','View note','Note preferences','Find notes','Alongside','Split page']:
             click('Notebook')
         p.get_by_role('button',name=title,exact=True).first.click()

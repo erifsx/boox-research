@@ -394,3 +394,8 @@ dialog:has(#lightSheet)::backdrop{background:transparent}
 .liveInk{position:relative;overflow:hidden;margin:5px 0}
 .liveInk .writingPad{margin:0;border:0}
 .liveInk canvas{position:absolute;left:0;pointer-events:none}
+/* One visibility state for the header, annotation tools and footer. */
+#readerNav[hidden],#readerNav[hidden]~footer,#readerNav[hidden]~#viewport #ribbon{display:none}
+#readerNav[hidden]~#viewport{border:none;background:white}
+.writing .liveInk,.writing .writingPad,.writing label{-webkit-user-select:none;user-select:none}
+.writing textarea{-webkit-user-select:text;user-select:text}

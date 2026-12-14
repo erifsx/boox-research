@@ -35,11 +35,11 @@ Replies use the current reader’s choice. Opening an existing note preserves it
 
 [Handwriting](docs/reader/Writing.png) · [Note preferences](docs/reader/Preferences.png)
 
-# Reader review · 0.20
+# Reader review · 0.30
 
-The reader opens on the document. A short tap in Pan reveals the top bar. A second tap or a page turn puts it away. The footer menu keeps tools reachable when an expanded note covers the page. Hiding the bar returns the pen to Pan so the next tap cannot leave ink.
+The document fills the screen when opened or resumed. In Pan, one center tap reveals the top bar, tools, bookmark and footer. A second tap or a page turn hides them together. The lower-left close button also exits the active drawing tool. A saved highlight opens its own actions when tapped.
 
-The separate Read only mode has been removed. Notes and highlights respond in place, and the ribbon and sun stay visible. Edge taps still turn pages at fit width. Long presses, scrolling and writing leave the bar alone.
+Zoom, vertical scrolling and writing keep the controls in their current state. The reader requests immersive mode on Android while the controls are hidden. Changes in system bar height resize the reading area without reloading the page.
 
 [Default view](docs/reader/Reading.png) · [Tools visible](docs/reader/Navigation.png)
 

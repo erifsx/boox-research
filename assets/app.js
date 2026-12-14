@@ -275,6 +275,7 @@ function paperRow(p,lib){
  <div class="actions">${button('read',lib&&last?'Continue reading':'Read paper','book','read',p.id)}${imported?'':button('abstract','Abstract','','flat',p.id)}</div></article>`
 }
 function home(){
+ if(app.classList.contains('reader'))window.Ink?.readingFullscreen?.(false)
  app.className=''
  const lib=tab==='Library',papers=all().filter(p=>!filter||matches(p,filter))
  const list=lib?[...new Set(all().map(p=>p.cat))]:topics
@@ -1035,6 +1036,8 @@ function noteBlock(n){
    stroke.push([x,y])
    ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(x+(stroke.length===1?.1:0),y);ctx.stroke()
  }
+ pad.oncontextmenu=e=>e.preventDefault()
+ pad.addEventListener('touchstart',e=>e.preventDefault(),{passive:false})
  pad.onpointerdown=e=>{
    if(active!==null||e.width>28||e.button!==0)return
    stopInk(current.id,n)
@@ -1245,9 +1248,11 @@ async function openPaper(p,read){
  app.innerHTML=`<div class="bar" id="readerNav" hidden><div class="row">${button('back','Back','back','flat')}<strong class="truncate">${esc(p.title)}</strong>${notebook.source?'<button class="flat typeButton" data-a="typography" aria-label="Reading preferences">Aa</button>':''}${button('ask','Paper chat','spark','flat')}</div><div class="tools" id="tools"></div></div>
  <div id="viewport"><div id="sheet"><canvas id="paper"></canvas><canvas id="marks"></canvas><button class="flat" id="ribbon" data-a="bookmark"></button></div></div>
  <footer>
- <button class="flat" data-a="nav" aria-controls="readerNav" aria-expanded="false" aria-label="Reading tools">${icon('menu')}</button>
+ <button class="flat" data-a="nav" aria-label="Hide reading tools">${icon('close')}</button>
  <div class="pages">${button('turn','Prev','back','flat','-1')}${button('jump',page+' / '+doc.numPages,'','', 'jump')}${button('turn','Next','next','flat','1')}</div>
  <div class="readerDisplay"><button class="flat" data-a="light" aria-label="Reading light" title="Reading light">${icon('sun')}</button><select id="zoom" aria-label="Page zoom"><option value="1">Fit width</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option></select></div></footer>`
+ readerWidth=$('viewport').clientWidth
+ window.Ink?.readingFullscreen?.(true)
  bindPageGestures($('viewport'))
  $('viewport').addEventListener('scroll',hidePassage)
  put('pages'+p.id,doc.numPages)
@@ -1258,7 +1263,7 @@ function showNav(visible){
  const nav=$('readerNav')
  if(!nav||nav.hidden!==visible)return
  nav.hidden=!visible
- app.querySelector('[data-a=nav]').setAttribute('aria-expanded',String(visible))
+ window.Ink?.readingFullscreen?.(!visible)
  if(!visible)mode='Pan'
  tools()
 }
@@ -1413,7 +1418,8 @@ async function render(resizing=false){
  tools()
  const pdfPage=await doc.getPage(page)
  if(id!==renderId)return
- const width=$('viewport').clientWidth*zoom
+ readerWidth=$('viewport').clientWidth
+ const width=readerWidth*zoom
  const vp=pdfPage.getViewport({scale:rasterWidth(width)/pdfPage.getViewport({scale:1}).width})
  const canvas=document.createElement('canvas')
  canvas.id='paper';canvas.width=vp.width;canvas.height=vp.height
@@ -1574,9 +1580,13 @@ async function render(resizing=false){
 }
 function back(){editor=null;renderId++;doc?.destroy();doc=null;current=null;context=null;home()}
 window.goBack=()=>{if(reflowing)return true;if($('passage'))hidePassage();else if(picker.open)picker.close();else if(panel.open)panel.close();else if(current)back();else if(tab==='Library'){tab='Briefing';filter='';home()}else return false;return true}
+let readerWidth
 window.addEventListener('resize',()=>{
- if(!current||panel.open)return
- if(editor){tools();return}
+ if(!current||!$('viewport'))return
+ // Android changes the available height as the system bars or IME appear.
+ // Keep the current page, zoom and scroll position during those changes.
+ if(editor||readerWidth===$('viewport').clientWidth){tools();return}
+ if(panel.open)return
  render().catch(e=>toast(e.message))
 })
 document.addEventListener('click',async e=>{
@@ -1718,7 +1728,7 @@ document.addEventListener('click',async e=>{
  }finally{b.disabled=false}
  break}
  case 'mode':mode=v;tools();break
- case 'nav':showNav($('readerNav').hidden);break
+ case 'nav':showNav(false);break
  case 'notebook':
  dialog('Notebook','<div class="noteMenu">'+button('findNote','Find notes','search')+
    button('bookmarks','Bookmarks','save')+button('allHighlights','Highlights','mark')+

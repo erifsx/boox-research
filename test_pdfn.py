@@ -11,7 +11,7 @@ def route(r):
     else:r.fulfill(path='assets/'+path,content_type=mimetypes.guess_type(path)[0])
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
-    p=browser.new_page(viewport=dict(width=930,height=1240),device_scale_factor=2)
+    p=browser.new_page(viewport=dict(width=930,height=1240),has_touch=True,device_scale_factor=2)
     p.set_default_timeout(18000)
     p.on('pageerror',lambda e:print('Error:',e))
     p.on('dialog',lambda d:(print(d.message),d.dismiss()))
@@ -29,8 +29,9 @@ with sync_playwright() as pw:
     }}""")
     p.goto('https://appassets.androidplatform.net/index.html')
     def click(title):
-        if title in ['Back','Paper chat','Reading preferences','Notebook','Highlight'] and p.locator('#readerNav[hidden]').count():
-            p.get_by_role('button',name='Reading tools',exact=True).click()
+        if title in ['Back','Paper chat','Reading preferences','Notebook','Highlight','Next','Prev','Bookmark page','Remove bookmark'] and p.locator('#readerNav[hidden]').count():
+            p.wait_for_selector('#viewport[aria-busy=false]')
+            p.locator('#viewport').click(position={'x':150,'y':45})
         if title in ['Export','Note preferences','Find notes','Alongside','Split page']:
             click('Notebook')
         if title in ['Expand','Show in margin','Reply','Edit text','Show inline']:
@@ -71,7 +72,16 @@ with sync_playwright() as pw:
         def top():return viewport.evaluate('e=>e.scrollTop')
         def surface():return pad.evaluate('e=>getComputedStyle(e).backgroundImage')
         assert 'radial-gradient' in surface()
-        draw([(50,20),(50,88),(105,88)])
+        # A deliberate pen-down pause must not select the nearby field label.
+        session=p.context.new_cdp_session(p)
+        box=pad.bounding_box()
+        for action,x,y in [('touchStart',50,20),('touchMove',50,88),('touchMove',105,88),('touchEnd',0,0)]:
+            points=[] if not x else [dict(x=box['x']+x,y=box['y']+y)]
+            session.send('Input.dispatchTouchEvent',dict(type=action,touchPoints=points))
+            if action=='touchStart':p.wait_for_timeout(650)
+        assert not p.evaluate('window.getSelection().toString()')
+        assert pad.locator('path').first.evaluate('path=>path.getTotalLength()>90')
+        assert p.locator('#transcript').evaluate('e=>getComputedStyle(e).userSelect')=='text'
         shot('Dotted')
         click('Done')
         assert surface()=='none'

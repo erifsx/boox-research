@@ -30,8 +30,9 @@ with sync_playwright() as pw:
     }}""")
     p.goto('https://appassets.androidplatform.net/index.html')
     def click(title):
-        if title in ['Back','Paper chat','Reading preferences','Notebook','Highlight'] and p.locator('#readerNav[hidden]').count():
-            p.get_by_role('button',name='Reading tools',exact=True).click()
+        if title in ['Back','Paper chat','Reading preferences','Notebook','Highlight','Next','Prev','Bookmark page','Remove bookmark'] and p.locator('#readerNav[hidden]').count():
+            p.wait_for_selector('#viewport[aria-busy=false]')
+            p.locator('#viewport').click(position={'x':150,'y':45})
         p.get_by_role('button',name=title,exact=True).first.click()
     def shot(title):p.screenshot(path=out/(title+'.png'))
     click('Settings')

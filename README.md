@@ -1,14 +1,22 @@
-# Folio Ink 0.29
+# Folio Ink 0.30
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
 
 [Design audit and before-and-after comparison](DESIGN.md)
 
-**Updating from 0.18 through 0.28** — Install the APK over Folio Reader to keep your library.
+**Updating from 0.18 through 0.29** — Install the APK over Folio Reader to keep your library.
+
+### Full-screen reading in 0.30
+
+Open a document to see the page alone. Tap an unmarked area near the center to show the top navigation, annotation tools, bookmark, and bottom controls together. Tap again in Pan to hide them. Android may show a first-use full-screen tip. It can temporarily reveal its own system bars with an edge swipe.
+
+The handwriting pad suppresses Android text selection so a pause while writing will not select the nearby label. You can still select and edit the transcript.
+
+[Full screen](docs/reader/tablet/reading30.png) · [After a tap](docs/reader/tablet/navigation30.png) · [Android tablet test](https://github.com/erifsx/boox-research/actions/runs/49420826977)
 
 ### Pinch to zoom in 0.29
 
-In **Pan**, spread two fingers over a passage to enlarge it up to 300%. Pinch inward to return to **Fit width**. The page follows the midpoint of your fingers within its scroll limits. The footer shows the current percentage and offers fixed zoom levels. You can keep the toolbar hidden.
+In **Pan**, spread two fingers over a passage to enlarge it up to 300%. Pinch inward to return to **Fit width**. The page follows the midpoint of your fingers within its scroll limits. When visible, the footer shows the current percentage and offers fixed zoom levels. You can keep the toolbar hidden.
 
 While enlarged, drag with one finger to pan and use **Highlight** to select text. Return to fit width for finger drag highlighting, edge taps and swipe turns. Finish editing a note before zooming.
 
@@ -32,7 +40,7 @@ At **Fit width**, put your finger or stylus on a word and drag across the passag
 
 ## Reading light
 
-Tap the **sun beside zoom** while reading any document. Drag a slider or tap − and + for one hardware step. The sheet leaves the page brightness unchanged until you adjust a control.
+Show the controls and tap the **sun beside zoom** while reading any document. Drag a slider or tap − and + for one hardware step. The sheet leaves the page brightness unchanged until you adjust a control.
 
 - On BOOX firmware exposing both channels, the panel shows **Brightness and Warmth** or **Cool light and Warm light**. Changes take effect immediately across the device. **Restore previous levels** returns both channels to their values when the panel opened.
 - If the BOOX interface is unavailable, Folio uses Android window brightness. Manual levels are remembered across launches. **Use system brightness** clears the override. This fallback controls only the app window and depends on the device honoring Android brightness requests. If firmware rejects an adjustment, reopen the panel for Android brightness or use the device control center.
@@ -41,9 +49,7 @@ Tap the **sun beside zoom** while reading any document. Drag a slider or tap −
 
 ## Reader
 
-The top bar starts hidden. In **Pan**, tap an unmarked area near the center to show or hide it. Turning the page in Pan hides it again. Tap a highlight or note to work on it directly. Bookmarks and the reading light are always available.
-
-The lower-left **Reading tools** menu also toggles the bar. Use it to put away Pen or Highlight and return to Pan.
+In **Pan**, a center tap toggles all reader controls. Turning the page hides them. Tap a highlight or note to work on it directly. While using Pen or Highlight, tap **×** at the lower left to return to Pan and hide the controls.
 
 | Reading | After a tap |
 |---|---|
@@ -61,7 +67,7 @@ Earlier Android 16 tablet captures · [Selection](docs/reader/tablet/passage.png
 
 - In **Pan** at fit width, drag across text to highlight it, long press a single word, or tap an existing highlight. Pick Mint, Gold, Sky, Rose or Lilac. Tap **Add note** to write by hand. Enable **Text-only notes** in [note preferences](#pdfn-notebooks) to use the keyboard. A check mark identifies the chosen color. Selection uses estimated word positions on text PDFs. On scans, choose **Highlight** and drag a horizontal highlight over the relevant area.
 - **Notebook → Highlights** opens the passage list. Delete attached notes before removing their highlight. Older notes without recorded selections keep their position with a short gold marker. Legacy freehand highlighting remains page ink.
-- Tap the ribbon at the top right to add or remove a bookmark. Jump with **Notebook → Bookmarks**. Bookmarks travel in editable PDFN.
+- Show the controls and tap the ribbon at the top right to add or remove a bookmark. Jump with **Notebook → Bookmarks**. Bookmarks travel in editable PDFN.
 - For EPUB, MOBI, HTML, RTF, DOC and DOCX, open **Aa**. Preview Serif, Sans or Mono, choose 11–26 pt, line spacing and margins, then tap **Apply**. Settings are per document. PDF and PDF-based notebooks keep their original layout and zoom. The bundled Noto Serif and Noto Sans Mono faces use the [SIL Open Font License](assets/NOTO-LICENSE.txt).
 - Repagination can change page numbers, including the meaning of page citations in previous chats. The reader maps highlights and bookmarks to text positions and moves the linked notes. Freehand page drawings and approximate positions in older notebooks can shift. Export a backup before changing a heavily annotated document.
 
@@ -81,7 +87,7 @@ Earlier portrait renders of the bundled interface in Chromium at 1860 × 2480. T
 
 ## Try it
 
-1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.29/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `fadefba8088bdfb267fd11d69b3e4bf29692167526267cffe3da5138076cfbbb`.
+1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.30/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `7c6c4cd465c3b5d1727e4f90f12bbc77fab18676d8cf528d3c1972e95f0203e5`.
 2. The sample edition starts with three older papers. Tap Refresh to fetch up to 40 newest submissions across the selected topics. Tap + Topics to replace the AI, language and machine learning categories with your categories or search phrases. Topics are combined with OR. Filters apply within this batch. arXiv updates on its own publication schedule.
 3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. At **Fit width** in **Pan**, tap the right edge or flick left to advance. Tap the left edge or flick right to go back. Use one finger on the paper. The outer 10% on each side accepts taps (48–96 CSS pixels). Vertical swipes scroll. When zoomed in, drag to pan in either direction. Page gestures are disabled while editing or using annotation tools. Pinch in Pan mode or use the footer menu to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes recent ink or a highlight without attached notes. Tap near the center in Pan to show or hide the tools.
 4. New downloads get a PDFN notebook automatically. Existing downloads convert on opening. Keep exported backups because uninstalling or clearing app storage removes the library and edits. Large papers can exceed device memory. The download cap is 100 MB. The reader uses WebView ink without native Boox pen acceleration.
@@ -206,7 +212,7 @@ Recognition starts **one second** after lifting the pen. Each new stroke restart
 
 Use **Notebook → Export** to choose the exact original, editable PDFN or a rendered PDF. **Force visible notes in PDFN** is on by default. Turn it off to leave ordinary viewer pages unmarked while keeping notes embedded. **Library → Import file** opens an independent editable copy. Notes by another author have a **Reply** action which inserts a separate note at the same point. Author names are self-reported. Sync imports separate copies. It does not merge annotations.
 
-[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.29/pdfn-cli.zip) · [Format and command reference](PDFN.md)
+[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.30/pdfn-cli.zip) · [Format and command reference](PDFN.md)
 
 | Growing writing area | Inline | Alongside | Two authors |
 |---|---|---|---|

@@ -29,6 +29,8 @@ with sync_playwright() as pw:
     def click(name):p.get_by_role('button',name=name,exact=True).first.click()
     click('Library');click('Import file')
     p.wait_for_selector('#viewport[aria-busy=false]')
+    assert p.locator('footer').is_hidden()
+    p.mouse.click(300,65)
     click('Reading light')
     assert not p.evaluate('writes.length')
     p.screenshot(path=out/'Light.png')
@@ -37,7 +39,7 @@ with sync_playwright() as pw:
     assert p.evaluate('writes.map(v=>[v.channel,v.value])')==[[1,21],[0,41],[0,42],[1,20]]
     click('Done')
     p.evaluate('state.combined=false')
-    click('Reading tools');click('Reading light')
+    click('Reading light')
     click('Increase cool light');click('Decrease warm light')
     assert p.evaluate('writes.slice(-2).map(v=>v.value)')==[43,19]
     p.screenshot(path=out/'Dual.png')
@@ -50,7 +52,6 @@ with sync_playwright() as pw:
     p.locator('#followLight').check()
     assert p.evaluate('writes.slice(-2).map(v=>v.value)')==[51,-1]
     click('Done')
-    click('Reading tools')
     p.set_viewport_size(dict(width=420,height=820))
     p.wait_for_timeout(400)
     assert p.locator('footer').evaluate('f=>f.scrollWidth<=f.clientWidth')
