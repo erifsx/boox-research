@@ -1,7 +1,7 @@
 name: Android tablet QA
 on:
   push:
-    branches: [qa/tablet-v0.16]
+    branches: [qa/tablet-v0.17]
 permissions:
   contents: write
 jobs:
@@ -54,7 +54,7 @@ jobs:
           adb shell input keyevent 82
           adb shell dumpsys webviewupdate | head -15
           adb install app.apk
-          echo 'b96d0a388b1d757a9312317a29eb691a58265d541b5dbcf0e21f7de4d7539c43  candidate.apk' | sha256sum -c -
+          echo '328c66c177b8685793fd829660178d2792759daaeda8084547ad8b24e02498cb  candidate.apk' | sha256sum -c -
           adb install -r candidate.apk
           adb shell dumpsys package io.erifsx.folioink | grep versionName
           adb shell mkdir -p /sdcard/Download
@@ -66,7 +66,7 @@ jobs:
       - name: Test installed APK
         run: |
           set -o pipefail
-          python -u -m qa.expanded | tee results/tests.txt
+          python -u -m qa.storage | tee results/tests.txt
       - name: Save screenshots from the clean emulator on QA branch
         if: always()
         env:
