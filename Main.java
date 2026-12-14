@@ -41,6 +41,10 @@ public class Main extends Activity {
                 String path=u.getPath().substring(1);
                 try {
                     if(u.toString().startsWith(BASE)){
+                        if(path.equals("selected.pdfn")&&incoming!=null){
+                            Uri selected=incoming;incoming=null;
+                            return new WebResourceResponse("application/octet-stream",null,getContentResolver().openInputStream(selected));
+                        }
                         if(path.startsWith("papers/"))
                             return new WebResourceResponse("application/pdf",null,new FileInputStream(paper(path.substring(7))));
                         if(path.matches("[a-zA-Z0-9.-]+")){
@@ -57,14 +61,14 @@ public class Main extends Activity {
     @Override public void onBackPressed(){
         view.evaluateJavascript("window.goBack && goBack()",v->{if(!"true".equals(v))finish();});
     }
-    @Override public void onDestroy(){queue.shutdownNow();view.destroy();super.onDestroy();}
+    @Override public void onDestroy(){queue.shutdownNow();try{if(output!=null)output.close();}catch(IOException ignored){}view.destroy();super.onDestroy();}
 
     private void fetch(String address,OutputStream out,int limit) throws Exception {
         URL url=new URL(address);
         if(!url.getProtocol().equals("https") || url.getUserInfo()!=null)throw new IOException("Use an HTTPS address");
         HttpURLConnection c=(HttpURLConnection)url.openConnection();
         try {
-            c.setRequestProperty("User-Agent","FolioInk/0.8 (personal arXiv reader)");
+            c.setRequestProperty("User-Agent","FolioInk/0.9 (personal arXiv reader)");
             c.setConnectTimeout(20000);
             c.setReadTimeout(60000);
             int status=c.getResponseCode();
@@ -107,8 +111,57 @@ public class Main extends Activity {
         }
         return id;
     }
+    // Android's Storage Access Framework grants access only to the user's chosen document.
+    private volatile Uri incoming;
+    private OutputStream output;
+    private int pendingKey;
+    private Bridge pendingBridge;
+    private void choose(Bridge bridge,int key,boolean exporting,String filename){
+        if(pendingBridge!=null||output!=null){bridge.reply(key,false,"Finish the previous file operation first.");return;}
+        Intent intent=new Intent(exporting?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(exporting&&filename.endsWith(".pdf")?"application/pdf":"*/*");
+        if(exporting){
+            if(filename.endsWith(".pdfn"))intent.setType("application/octet-stream");
+            intent.putExtra(Intent.EXTRA_TITLE,filename.replaceAll("[^a-zA-Z0-9._-]","_"));
+        }
+        pendingKey=key;pendingBridge=bridge;
+        try{startActivityForResult(intent,exporting?61:62);}
+        catch(Exception ex){pendingBridge=null;bridge.reply(key,false,"No file picker available");}
+    }
+    @Override protected void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);
+        if((code!=61&&code!=62)||pendingBridge==null)return;
+        Bridge bridge=pendingBridge;pendingBridge=null;
+        int key=pendingKey;
+        Uri uri=data==null?null:data.getData();
+        if(result!=RESULT_OK||uri==null||!"content".equals(uri.getScheme())){
+            bridge.reply(key,false,"File selection cancelled");return;
+        }
+        if(code==62){incoming=uri;bridge.reply(key,true,"ready");return;}
+        queue.execute(()->{
+            try{
+                output=getContentResolver().openOutputStream(uri,"wt");
+                if(output==null)throw new IOException();
+                bridge.reply(key,true,"ready");
+            }catch(Exception ex){bridge.reply(key,false,"Cannot write this file");}
+        });
+    }
+    private synchronized String writeChunk(String data)throws IOException{
+        if(output==null)throw new IOException("No export in progress");
+        if(data.isEmpty()){
+            try{output.close();}finally{output=null;}
+        }else{
+            try{output.write(android.util.Base64.decode(data,android.util.Base64.NO_WRAP));}
+            catch(IOException ex){try{output.close();}finally{output=null;}throw ex;}
+        }
+        return "ok";
+    }
     class Bridge {
         @JavascriptInterface public void request(int key,String op,String data){
+            if(op.equals("pick")||op.equals("export")){
+                runOnUiThread(()->choose(this,key,op.equals("export"),data));return;
+            }
             if(op.equals("codex") || op.equals("chatgpt")){
                 runOnUiThread(()->{
                     try{
@@ -126,6 +179,7 @@ public class Main extends Activity {
                     String result;
                     if(op.equals("search")||op.equals("related"))result=search(data,op.equals("related"));
                     else if(op.equals("pdf"))result=download(data);
+                    else if(op.equals("chunk"))result=writeChunk(data);
                     else result=plan.run(op,data);
                     reply(key,true,result);
                 }catch(Exception ex){reply(key,false,ex.getMessage()==null?"Connection failed":ex.getMessage());}

@@ -1,0 +1,129 @@
+"""Exercise actual PDFN WebView code. Mock Android file transport and plan inference."""
+import base64, mimetypes, pathlib, sys
+from playwright.sync_api import sync_playwright
+source=pathlib.Path(sys.argv[1])
+out=pathlib.Path(sys.argv[2])
+out.mkdir(exist_ok=True,parents=True)
+def route(r):
+    path=r.request.url.split('.net/')[1]
+    if path.startswith('papers/'): r.fulfill(path=source,content_type='application/pdf')
+    elif path=='selected.pdfn':r.fulfill(path=out/'1706.03762.pdfn',content_type='application/octet-stream')
+    else:r.fulfill(path='assets/'+path,content_type=mimetypes.guess_type(path)[0])
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+    p=browser.new_page(viewport=dict(width=930,height=1240),device_scale_factor=2)
+    p.set_default_timeout(18000)
+    p.on('pageerror',lambda e:print('Error:',e))
+    p.on('dialog',lambda d:(print(d.message),d.dismiss()))
+    p.route('https://appassets.androidplatform.net/**',route)
+    p.add_init_script("""window.Ink={request(k,op,data){
+      if(op==='status')data='{"active":"test"}'
+      if(op==='models')data='[{"slug":"test"}]'
+      if(op==='generate'){
+         if(!JSON.parse(data).input[0].content[1].image_url.startsWith('data:image/png'))throw Error('Missing ink')
+         data='Why attention?'
+      }
+      if(op==='export'){window.filename=data;window.chunks=[];window.finished=false}
+      if(op==='chunk'){if(data)chunks.push(data);else window.finished=true}
+      reply(k,true,data)
+    }}""")
+    p.goto('https://appassets.androidplatform.net/index.html')
+    def click(title):p.get_by_role('button',name=title,exact=True).first.click()
+    def shot(name):p.wait_for_timeout(300);p.screenshot(path=out/(name+'.png'))
+    def draw(points):
+        box=p.locator('.writingPad').first.bounding_box()
+        for i,(x,y) in enumerate(points):
+            p.mouse.move(box['x']+x*box['width']/1000,box['y']+y*box['width']/1000,steps=3 if i else 1)
+            if i==0:p.mouse.down()
+        p.mouse.up()
+    click('Read paper')
+    p.wait_for_selector('#paper[width]')
+    click('Inline note')
+    p.locator('#author').fill('Alex Chen')
+    p.locator('#autoText').check()
+    click('Save preferences')
+    box=p.locator('#marks').bounding_box()
+    p.mouse.click(380,box['y']+box['height']*.47)
+    p.wait_for_selector('.writingPad')
+    p.wait_for_timeout(250)
+    def write(text):
+        paths={'W':[[[0,0],[6,47],[19,13],[25,47],[43,0]]],
+        'h':[[[2,0],[0,47],[7,25],[13,22],[17,25],[17,45],[22,47]]],
+        'y':[[[2,22],[4,41],[8,45],[18,27],[21,21],[15,56],[5,67],[1,61],[9,54],[24,42]]],
+        'a':[[[17,26],[10,21],[3,28],[1,40],[5,46],[12,41],[18,25],[16,43],[22,47]]],
+        't':[[[13,6],[7,43],[10,47],[18,41]],[[0,23],[22,20]]],
+        'e':[[[0,35],[13,32],[17,26],[13,21],[5,25],[1,37],[4,45],[13,47],[22,40]]],
+        'n':[[[4,22],[1,46],[10,25],[15,22],[18,26],[17,42],[23,46]]],
+        'i':[[[8,23],[5,44],[8,46],[13,40]],[[10,10],[10,13]]],
+        'o':[[[12,21],[5,24],[1,34],[3,44],[9,46],[17,41],[19,28],[12,21],[11,27],[23,29]]],
+        '?':[[[2,9],[9,2],[18,1],[24,7],[23,14],[10,26],[10,33]],[[10,44],[10,47]]]}
+        x=35
+        for i,char in enumerate(text):
+            for line in paths.get(char,[]):draw([(x+a+b*-.12,25+b+i%3) for a,b in line])
+            x+=49 if char=='W' else 27
+    write('Why attention?')
+    before=p.locator('.writingPad').bounding_box()['height']
+    draw([(35,221),(78,235),(119,212)])
+    assert p.locator('.writingPad').bounding_box()['height']>before+80
+    shot('Writing')
+    click('Done')
+    p.wait_for_selector('.noteText')
+    assert p.locator('.noteText').inner_text()=='Why attention?'
+    click('Expand')
+    assert p.locator('.writingPad').bounding_box()['height']>before
+    p.locator('#transcript').fill('Why attention? Compare parallel training with recurrence.')
+    click('Done')
+    p.wait_for_selector('.noteText')
+    p.wait_for_timeout(4300)
+    click('Alongside')
+    p.locator('#viewport').evaluate('v=>v.scrollTop=0')
+    shot('Alongside')
+    click('Split page')
+    p.locator('#viewport').evaluate('v=>v.scrollTop=200')
+    shot('Inline')
+    click('Find notes')
+    p.locator('#findNote').fill('recurrence')
+    assert p.locator('#noteHits button').count()==1
+    p.locator('#noteHits button').click()
+    p.wait_for_selector('.noteText')
+    def export(which):
+        p.evaluate('window.finished=false')
+        click('Export')
+        click(which)
+        p.wait_for_timeout(100)
+        for _ in range(300):
+            if p.evaluate('window.finished'): break
+            if 'Preparing' not in p.locator('#status').inner_text(): print(p.locator('#status').inner_text())
+            p.wait_for_timeout(100)
+        assert p.evaluate('window.finished')
+        f=out/p.evaluate('filename')
+        f.write_bytes(b''.join(base64.b64decode(c) for c in p.evaluate('chunks')))
+        print(f, f.stat().st_size)
+        return f
+    assert export('Original PDF').read_bytes()==source.read_bytes()
+    export('Export PDFN')
+    export('Rendered PDF')
+    click('Back')
+    click('Library')
+    click('Import PDFN')
+    p.wait_for_selector('.noteText',timeout=30000)
+    assert 'recurrence' in p.locator('.noteText').inner_text()
+    assert p.locator('.writingPad path').count()>10
+    p.reload()
+    click('Library')
+    click('Continue reading')
+    p.wait_for_selector('.noteText')
+    assert 'Alex Chen' in p.locator('.inkNote').inner_text()
+    click('Author')
+    p.locator('#author').fill('Sam Lee')
+    click('Save preferences')
+    click('Reply')
+    p.locator('#transcript').fill('Alternative explanation from the second author.')
+    click('Done')
+    p.wait_for_selector('.inkNote:nth-of-type(2) .noteText')
+    assert 'Alex Chen' in p.locator('.inkNote').first.inner_text()
+    assert 'Sam Lee' in p.locator('.inkNote').last.inner_text()
+    shot('Authors')
+    export('Export PDFN')
+    print('PDFN round trip and multiple authors passed')
+    browser.close()

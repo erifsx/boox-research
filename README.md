@@ -1,4 +1,4 @@
-# Folio Ink 0.8
+# Folio Ink 0.9
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
 
@@ -12,14 +12,32 @@ Portrait renders of the bundled interface in Chromium at 1860 × 2480. The brief
 
 ## Try it
 
-1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.8/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `03cb032a5a95efd8912aa3a56387273ca6362bb60eb0a808ce9c93ce1899614c`.
+1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.9/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `6c70f94f01071be9acbfddc8ad147502378699dca704149290880a87e2777c93`.
 2. The sample edition starts with three older papers. Tap Refresh to fetch up to 40 newest submissions across the selected topics. Tap + Topics to replace the AI, language and machine learning categories with your categories or search phrases. Topics are combined with OR. Filters apply within this batch. arXiv updates on its own publication schedule.
 3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. Use Pan to scroll, the percentage button to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes the last stroke on that page. Note stores one editable note per page.
-4. Marks are local overlays, separate from the PDF, and keyed by arXiv version. There is no export, sync or native Boox low-latency pen integration. Uninstalling or clearing storage loses the library and marks. WebView storage limits apply to notes and strokes. PDFs are limited to 100 MB each.
+4. New downloads get a PDFN notebook automatically. Existing downloads convert on opening. Keep exported backups because uninstalling or clearing app storage removes the library and edits. Large papers can exceed device memory. The download cap is 100 MB. The reader uses WebView ink without native Boox pen acceleration.
+
+## PDFN notebooks
+
+Tap **Inline note**. Set your display name on first use, then tap the gap between the lines where you want room. The lower page moves down. Write in the lined space. As you approach the bottom the pad grows, or tap **More room**. Scroll from the edge of the pad. Tap **Done** to collapse unused space. Tap a note to expand it and keep writing. **Alongside** moves notes into a right margin. **Split page** returns them to their anchors.
+
+Use **Author** to change the display name or turn on automatic transcription when you tap Done. This sends the handwriting image to your connected ChatGPT plan. Without that setting, choose **Transcribe ink** for one note or type the transcript locally. Review recognition errors before relying on search. Manually edited text is retained until you explicitly transcribe again. **Find notes** searches author names and text in the current document. Ink remains editable independently.
+
+Use **Export** to choose the exact original, editable PDFN or a rendered PDF. **Force visible notes in PDFN** is on by default. Turn it off to leave ordinary viewer pages unmarked while keeping notes embedded. **Library → Import PDFN** opens an independent editable copy. Notes by another author have a **Reply** action which inserts a separate note at the same point. Author names are self-reported. There is no online sharing or synchronization.
+
+[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.9/pdfn-cli.zip) · [Format and command reference](PDFN.md)
+
+| Growing writing area | Inline | Alongside | Two authors |
+|---|---|---|---|
+| ![Writing](docs/Writing.png) | ![Split page](docs/Inline.png) | ![Margin](docs/Alongside.png) | ![Authors](docs/Authors.png) |
+
+The screenshots use scripted strokes, an example transcript and fictional author labels. The Android file picker, real handwriting recognition and physical pen performance still need testing on a device.
+
+Folio Ink, the PDFN implementation and CLI are open source under [Apache 2.0](LICENSE). See [bundled dependency notices](assets/THIRD-PARTY.txt). The desktop CLI runs locally with Node.js 22.7+ and has no installation dependencies outside the extracted folder.
 
 ## AI on the Boox
 
-Install v0.8 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
+Install v0.9 over your existing version without uninstalling. The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
 
 1. Open the sliders in the top right or choose **Summarize with AI** or **Paper chat** on a paper.
 2. Tap **Continue with ChatGPT**, complete authorization in your system browser and allow ChatGPT plan usage. Return to Folio Ink after the browser callback. If Android stopped the app, start sign-in again. Use the saved account button for later sign-ins.
@@ -100,3 +118,5 @@ Run `node test_context.mjs` with Node 22.7 or later to verify long-thread histor
 To exercise the optional multi-paper UI test, append three fixture paths after the feed XML argument in order. Use the arXiv related results for attention AND transformer with 2209.15001v3 first, the critique results XML and the PDF for 2209.15001v3.
 
 Run `node test_history.mjs` to check chat deletion boundaries and active thread selection.
+
+Run `node test_pdfn.mjs` for file validation, rotation and layout checks. Run `python3 test_pdfn.py /path/to/1706.03762.pdf /tmp/ink-output` for the reader and export tests with simulated Android storage access and transcription. Package the standalone CLI with `bash cli/package.sh /tmp/pdfn-cli.zip`.

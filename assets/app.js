@@ -1,3 +1,5 @@
+import {ensureNotebook,saveNotes,writeExport,importNotebook,original,recognize} from './notebook.js'
+import {inkBottom} from './pdfn.mjs'
 import {belongsTo,historyKeys,removeHistory} from './history.js'
 import {respond,discoveryMessages} from './discovery.js'
 import {keywords,query,localMatches} from './related.js'
@@ -36,7 +38,7 @@ function home(){
  const counts=topics.map(t=>[t,papers.filter(p=>matches(p,t)).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1])
  const brief=feed?.brief||(!feed&&get('sampleAnswer',''))||(!feed?'Explore three landmark papers on attention, retrieval and image recognition. Refresh to see the newest submissions in your topics.':papers.length?`${papers.length} recent submissions match your selection. ${counts.length?"Topics include "+counts.slice(0,3).map(([t,n])=>t+" ("+n+")").join(", ")+".":""} The newest paper is “${papers[0].title}”.`:'Try a broader topic or change the filters.')
  app.innerHTML=`<header><div class="brand">${logo} Folio Ink</div>${['Briefing','Library'].map((t,i)=>button('tab',t,i?'save':'home',t===tab?'chosen':'',t)).join('')}<button class="flat" aria-label="ChatGPT settings" data-a="settings">${icon('settings')}</button></header>
- <div class="hero row"><div><div class="kicker">${lib?'Saved on this device':feed?'arXiv · '+date(feed.time):'arXiv · Sample edition'}</div><h1>${lib?'My library':'Research briefing'}</h1></div>${lib?'':button('refresh',busy?'Refreshing…':'Refresh','sync','solid')}</div>
+ <div class="hero row"><div><div class="kicker">${lib?'Saved on this device':feed?'arXiv · '+date(feed.time):'arXiv · Sample edition'}</div><h1>${lib?'My library':'Research briefing'}</h1></div>${lib?button('importFile','Import PDFN','plus'):button('refresh',busy?'Refreshing…':'Refresh','sync','solid')}</div>
  <nav>${['',...list].map(t=>button('filter',t||'All topics','',t===filter?'active':'',t)).join('')}${lib?'':button('topics','Topics','plus','flat')}</nav>
  ${lib?'':`<section class="brief">${art}<div class="kicker">${icon('spark')} &nbsp; ${(feed?.brief||(!feed&&get('sampleAnswer','')))?'Saved summary':feed?'At a glance':'From the archive'}</div><p>${esc(brief)}</p><div class="actions">${button('discover','Find papers','spark','solid')}${button('brief','Summarize with AI')}</div></section>`}
  <div class="row between"><h2>${lib?'Downloaded papers':feed?'Latest papers':'Featured papers'}</h2><span class="meta">${papers.length} papers</span></div>
@@ -101,7 +103,7 @@ async function account(op='status',value=''){
 const picker=document.createElement('dialog')
 document.body.append(picker)
 const sources=key=>get(key+':papers',[])
-const pdfOptions=id=>({url:'papers/'+id,isEvalSupported:false,disableRange:true,disableStream:true})
+const pdfOptions=async id=>({...(id.startsWith('pdfn-')?{data:await original(id)}:{url:'papers/'+id}),isEvalSupported:false,disableRange:true,disableStream:true})
 let choices=[],attachmentBusy=false
 function available(text=''){
  return localMatches([...Object.values(library).reverse(),...(feed?.papers??samples)],[current?.id||'',...sources($('log').dataset.key)],text)
@@ -170,7 +172,8 @@ async function attach(id,b,chosen){
  const original=b.textContent
  b.textContent='Downloading…'
  try{
-   await request('pdf',id)
+   if(!id.startsWith('pdfn-'))await request('pdf',id)
+   await ensureNotebook(p)
    library[id]=p
    put('library',library)
    if(!field.isConnected||!panel.open){b.textContent="Saved to library";return}
@@ -192,7 +195,7 @@ async function extraContext(ids,turns){
  for(const id of ids){
    let pdf
    try{
-     pdf=await pdfjs.getDocument(pdfOptions(id)).promise
+     pdf=await pdfjs.getDocument(await pdfOptions(id)).promise
      documents.push(await reference(pdf,library[id],turns,true))
    }catch(e){throw Error('Could not read '+id+'. Remove it or retry. '+e.message)}
    finally{if(pdf)await pdf.destroy()}
@@ -209,7 +212,7 @@ async function viewCitation(value){
  const preview=$('preview')
  let pdf
  try{
-   pdf=await pdfjs.getDocument(pdfOptions(id)).promise
+   pdf=await pdfjs.getDocument(await pdfOptions(id)).promise
    const item=await pdf.getPage(Number(num))
    const viewport=item.getViewport({scale:1600/item.getViewport({scale:1}).width})
    const canvas=document.createElement('canvas')
@@ -390,36 +393,236 @@ function handoff(prompt){
     '<details><summary>Manual alternative</summary><p>Copy the prompt and paste it into the service, then paste the answer above.</p><div class="actions">'+button('codex','Copy & open Codex')+button('chatgpt','Copy & open ChatGPT')+'</div></details>')
  account()
 }
+let notebook,editor=null
+const layout=()=>notebook.layout==='side'?'side':'inline'
+const persist=()=>saveNotes(current.id,notebook)
+const author=()=>get('pdfnAuthor','')
+const noteAt=id=>notebook.notes.find(n=>n.id===id)
+function captureLegacy(data,id,count){
+ let changed=false
+ for(let i=1;i<=count;i++){
+   const key=id+'#'+i
+   const old=get(key,[])
+   if(old.length&&!data.marks[i]){data.marks[i]=old;changed=true}
+   const text=get(key+'note','')
+   if(text&&!data.notes.some(n=>n.id==='legacy-'+i)){
+     data.notes.push({id:'legacy-'+i,author:author()||'Reader',page:i,at:1,text,strokes:[]})
+     changed=true
+   }
+ }
+ if(changed)saveNotes(id,data)
+}
+function identity(insert=false){
+ dialog('Note author','<label>Display name<input id="author" maxlength="64" value="'+esc(author())+'" placeholder="Your name"></label>'+
+ '<label class="opt"><input type="checkbox" id="autoText" '+(get('autoText',false)?'checked':'')+'> Transcribe handwriting when I tap Done</label>'+
+ '<p>Transcription sends an image of the ink in this note to your ChatGPT plan. Your PDF stays on the device. You can edit the text yourself at any time.</p>'+
+ button('setAuthor','Save preferences','','solid',insert?'insert':''))
+}
+function startInline(){
+ if(!author()){identity(true);return}
+ mode='Insert';tools()
+ toast('Tap the page where you want to write.')
+}
+function place(at){
+ const n={id:crypto.randomUUID(),page,at:Math.min(1,Math.max(0,at)),author:author(),created:new Date().toISOString(),strokes:[],text:''}
+ notebook.notes.push(n)
+ mode='Pan';tools();editNote(n)
+}
+function editNote(n){
+ if(!author()){identity();return}
+ if(n.author!==author()){place(n.at);return}
+ editor=n.id
+ composeSheet(n.id)
+}
+function strokePath(stroke){
+ if(!stroke.length)return ''
+ return 'M'+stroke.map(p=>p.join(' ')).join(' L')+(stroke.length===1?' l0.1 0':'')
+}
+function noteBlock(n){
+ const block=document.createElement('section')
+ const editing=editor===n.id
+ block.className='inkNote'+(editing?' writing':'')
+ block.dataset.note=n.id
+ block.innerHTML='<div class="row between"><strong>'+esc(n.author)+' · '+esc((n.created||'').slice(0,10))+'</strong>'+
+  (editing?'<div class="row">'+button('inkUndo','Undo','undo','flat')+button('finishInk','Done','','solid')+'</div>':
+   button('editInk',author()&&n.author!==author()?'Reply':'Expand','plus','flat',n.id))+'</div>'+
+  '<svg class="writingPad" xmlns="http://www.w3.org/2000/svg" aria-label="Handwriting"></svg>'+
+  (editing?'<label>Searchable text<textarea id="transcript" rows="2" placeholder="Type or correct the transcript">'+esc(n.text)+'</textarea></label>'+
+    '<div class="actions">'+button('transcribe','Transcribe ink','spark')+button('moreInk','More room','plus','flat')+button('deleteInk','Delete note','','flat danger')+'</div>':
+    '<div class="noteText">'+esc(n.text)+'</div>')
+ const pad=block.querySelector('svg.writingPad')
+ function pathFor(stroke){
+   const path=document.createElementNS('http://www.w3.org/2000/svg','path')
+   if(stroke.length)path.setAttribute('d',strokePath(stroke))
+   pad.append(path)
+   return path
+ }
+ for(const s of n.strokes)pathFor(s)
+ let height=Math.max(editing?260:0,Math.ceil(inkBottom(n))+(editing?190:n.strokes.length?24:0))
+ function size(){
+   pad.style.display=height?'block':'none'
+   pad.setAttribute('viewBox','0 0 1000 '+height)
+   pad.style.aspectRatio='1000 / '+Math.max(1,height)
+ }
+ size()
+ if(!editing){
+   block.onclick=e=>{if(!e.target.closest('button'))editNote(n)}
+   return block
+ }
+ const transcript=block.querySelector('textarea')
+ transcript.oninput=()=>{n.text=transcript.value;n.manual=!!n.text;persist()}
+ let active=null,path,stroke
+ function point(e){
+   const r=pad.getBoundingClientRect()
+   const x=Math.max(0,Math.min(1000,Math.round((e.clientX-r.left)*1000/r.width)))
+   const y=Math.max(0,Math.min(99999,Math.round((e.clientY-r.top)*1000/r.width)))
+   if(y>height-60){height=y+190;size()}
+   stroke.push([x,y])
+   path.setAttribute('d',strokePath(stroke))
+ }
+ pad.onpointerdown=e=>{
+   if(active!==null||e.width>28||e.button!==0)return
+   active=e.pointerId;pad.setPointerCapture(active)
+   stroke=[];path=pathFor(stroke);n.strokes.push(stroke);point(e)
+ }
+ pad.onpointermove=e=>{if(active===e.pointerId)point(e)}
+ pad.onlostpointercapture=pad.onpointercancel=pad.onpointerup=e=>{
+   if(active!==e.pointerId)return
+   active=null;n.dirty=true;persist()
+   if(e.clientY>$('viewport').getBoundingClientRect().bottom-60)$('viewport').scrollBy(0,120)
+ }
+ block.querySelector('[data-a=moreInk]').onclick=()=>{
+   height+=220;size()
+   $('viewport').scrollBy(0,Math.min(165,pad.clientWidth*.18))
+ }
+ block.querySelector('[data-a=inkUndo]').onclick=()=>{
+   if(active!==null||!n.strokes.length)return
+   n.strokes.pop();pad.lastElementChild?.remove();n.dirty=true;persist()
+ }
+ return block
+}
+function composeSheet(focus){
+ if(!context)return
+ const sheet=$('sheet'),paper=$('paper'),ink=$('marks')
+ const notes=notebook.notes.filter(n=>n.page===page).sort((a,b)=>a.at-b.at)
+ $('segments')?.remove()
+ const side=layout()==='side'&&notes.length>0
+ sheet.className=notes.length?(side?'marginNotes':'splitNotes'):''
+ if(!notes.length)return
+ const segments=document.createElement('div')
+ segments.id='segments'
+ sheet.append(segments)
+ let start=0
+ function fragment(end){
+   const a=Math.round(start*paper.height),b=Math.round(end*paper.height)
+   if(b<=a)return
+   const slice=document.createElement('canvas')
+   slice.className='fragment';slice.width=paper.width;slice.height=b-a
+   slice.dataset.from=a;slice.dataset.to=b
+   slice.style.touchAction=mode==='Pan'?'auto':'none'
+   ink.bindSlice(slice)
+   segments.append(slice)
+   start=end
+ }
+ const aside=document.createElement('div')
+ if(side){
+   fragment(1);aside.className='noteColumn';segments.append(aside)
+ }
+ for(const n of notes){
+   if(!side)fragment(n.at)
+   const block=noteBlock(n)
+   if(side){
+     const target=n.at*segments.firstElementChild.offsetHeight
+     block.style.marginTop=Math.max(0,target-aside.offsetHeight)+'px'
+     aside.append(block)
+   }else segments.append(block)
+ }
+ if(!side)fragment(1)
+ paintSlices()
+ if(focus)requestAnimationFrame(()=>{
+   const block=[...segments.querySelectorAll('.inkNote')].find(el=>el.dataset.note===focus)
+   if(block&&block.isConnected)$('viewport').scrollTop+=block.getBoundingClientRect().top-$('viewport').getBoundingClientRect().top-55
+ })
+}
+function paintSlices(){
+ for(const el of document.querySelectorAll('#segments .fragment')){
+   const ctx=el.getContext('2d'),from=+el.dataset.from
+   for(const layer of [$('paper'),$('marks')])ctx.drawImage(layer,0,from,el.width,el.height,0,0,el.width,el.height)
+ }
+}
+async function finishInk(force=false,approved=false){
+ const n=noteAt(editor)
+ if(!n)return
+ const data=notebook,id=current.id
+ const auto=get('autoText',false)
+ if(force&&!approved&&(!auto||n.manual)){
+   dialog('Transcribe handwriting?','<p>Send an image of this note to your ChatGPT plan. This replaces the transcript, keeping your original ink.</p>'+button('approveInk','Send note','','solid'))
+   return
+ }
+ if(n.strokes.length&&(force||(auto&&n.dirty&&!n.manual))){
+   const old=JSON.stringify(n.strokes),prior=n.text
+   toast('Transcribing handwriting…')
+   try{
+     const text=await recognize(request,n)
+     if(old!==JSON.stringify(n.strokes)||prior!==n.text||!data.notes.includes(n))return
+     n.text=text;n.manual=false;n.dirty=false
+     if(editor===n.id&&$('transcript'))$('transcript').value=text
+     toast('Transcribed. Check the text for errors.')
+   }catch(e){toast('Ink saved. '+e.message)}
+ }
+ await saveNotes(id,data)
+ if(n.id==='legacy-'+n.page)put(id+'#'+n.page+'note',n.text)
+ if(!force&&editor===n.id&&current?.id===id){editor=null;composeSheet(n.id)}
+}
+function searchNotes(){
+ dialog('Notes in this paper','<input id="findNote" type="search" placeholder="Search text or author"><div id="noteHits"></div>')
+ const update=()=>{
+   const q=$('findNote').value.toLowerCase()
+   $('noteHits').innerHTML=notebook.notes.filter(n=>(n.author+' '+n.text).toLowerCase().includes(q)).sort((a,b)=>a.page-b.page||a.at-b.at)
+    .map(n=>button('jumpNote','Page '+n.page+' · '+n.author+' — '+(n.text||'Handwriting').slice(0,120),'','thread',n.id)).join('')||'<p>No matching notes.</p>'
+ }
+ $('findNote').oninput=update;update()
+}
+function exportMenu(){
+ dialog('Export paper','<p>PDFN keeps your original PDF, editable ink, authors and transcripts. Force rendering to show notes in standard viewers.</p>'+
+ '<label>Note layout<select id="outLayout"><option value="inline">Split page</option><option value="side">Alongside</option></select></label>'+
+ '<label class="opt"><input id="force" type="checkbox" checked> Force visible notes in PDFN</label>'+
+ '<div class="actions">'+button('exportFile','Export PDFN','','solid','pdfn')+button('exportFile','Rendered PDF','','','render')+button('exportFile','Original PDF','','','original')+'</div>')
+ $('outLayout').value=layout()
+}
+
 let doc,page,zoom,mode,marks,context,renderId=0,opening=false
 async function openPaper(p,read){
  if(opening||busy){toast('Please wait for the current request');return}
  opening=true
  try{
  toast(library[p.id]?'Opening…':'Downloading PDF…')
- await request('pdf',p.id)
+ if(!p.id.startsWith('pdfn-'))await request('pdf',p.id)
+ notebook=await ensureNotebook(p)
  library[p.id]=p;put('library',library)
  if(!read){home();toast('Saved for offline reading');return}
- doc=await pdfjs.getDocument(pdfOptions(p.id)).promise
+ doc=await pdfjs.getDocument(await pdfOptions(p.id)).promise
  $('status').hidden=true
- current=p;zoom=1;mode='Pan'
+ current=p;zoom=1;mode='Pan';editor=null
+ captureLegacy(notebook,p.id,doc.numPages)
  page=Math.min(doc.numPages,get('page'+p.id,1))
  window.scrollTo(0,0)
  app.className='reader'
- app.innerHTML=`<div class="bar"><div class="row">${button('back','Back','back','flat')}<strong class="truncate">${esc(p.title)}</strong>${button('ask','Paper chat','spark','solid')}</div><div class="tools" id="tools"></div></div>
+ app.innerHTML=`<div class="bar"><div class="row">${button('back','Back','back','flat')}<strong class="truncate">${esc(p.title)}</strong>${button('exportMenu','Export')}${button('ask','Paper chat','spark','solid')}</div><div class="tools" id="tools"></div></div>
  <div id="viewport"><div id="sheet"><canvas id="paper"></canvas><canvas id="marks"></canvas></div></div>
  <footer>${button('turn','Prev','back','flat','-1')}${button('jump',page+' / '+doc.numPages,'','', 'jump')}${button('turn','Next','next','flat','1')}</footer>`
  await render()
  }finally{opening=false}
 }
 function tools(){
- $('tools').innerHTML=['Pan','Pen','Highlight'].map((t,i)=>button('mode',t,['','pen','mark'][i],mode===t?'active':'flat',t)).join('')+button('undo','Undo','undo','flat')+button('note',get(markKey()+'note','')?'View note':'Note','note','flat')+button('zoom',zoom===1?'150%':zoom===1.5?'200%':'Fit')
- $('marks').style.touchAction=mode==='Pan'?'auto':'none'
+ $('tools').innerHTML=['Pan','Pen','Highlight'].map((t,i)=>button('mode',t,['','pen','mark'][i],mode===t?'active':'flat',t)).join('')+button('undo','Undo','undo','flat')+button('note',get(markKey()+'note','')?'View note':'Note','note','flat')+button('insert','Inline note','plus',mode==='Insert'?'active':'flat')+button('layout',layout()==='inline'?'Alongside':'Split page','','flat')+button('findNote','Find notes','','flat')+button('preferences','Author','','flat')+button('zoom',zoom===1?'150%':zoom===1.5?'200%':'Fit')
+ for(const layer of document.querySelectorAll('#marks,.fragment'))layer.style.touchAction=mode==='Pan'?'auto':'none'
  $('viewport').style.height=(innerHeight-app.querySelector('.bar').offsetHeight-app.querySelector('footer').offsetHeight)+'px'
 }
 const markKey=()=>current.id+'#'+page
 async function render(){
  const id=++renderId
- context=null
+ editor=null;context=null
  app.querySelector('[data-a=jump]').textContent=page+' / '+doc.numPages
  put('page'+current.id,page)
  tools()
@@ -436,7 +639,7 @@ async function render(){
  $('viewport').scrollTo(0,0)
  const ink=$('marks')
  ink.width=canvas.width;ink.height=canvas.height;ink.style.visibility=''
- marks=get(markKey(),[]);context=pdfPage
+ marks=notebook.marks[page]||[];context=pdfPage
  function redraw(){
  const ctx=ink.getContext('2d')
  ctx.clearRect(0,0,ink.width,ink.height)
@@ -450,26 +653,41 @@ async function render(){
  }
  }
  redraw()
- let active=null
- function add(e){
- const r=ink.getBoundingClientRect()
- marks.at(-1).push([+((e.clientX-r.left)/r.width).toFixed(5),+((e.clientY-r.top)/r.height).toFixed(5)])
- redraw()
+ function bindSlice(layer){
+   let active=null
+   function add(e){
+     const r=layer.getBoundingClientRect()
+     const x=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))
+     const y=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))
+     const source=Math.min(1,((+layer.dataset.from||0)+y*layer.height)/paperHeight)
+     if(mode==='Insert'){place(source);return}
+     marks.at(-1).push([+x.toFixed(5),+source.toFixed(5)])
+     redraw();paintSlices()
+   }
+   const paperHeight=canvas.height
+   layer.onpointerdown=e=>{
+     if(!context||mode==='Pan'||active!==null||e.width>28)return
+     if(mode==='Insert'){add(e);return}
+     active=e.pointerId;layer.setPointerCapture(active);marks.push([mode]);add(e)
+   }
+   layer.onpointermove=e=>{if(active===e.pointerId)add(e)}
+   layer.onlostpointercapture=layer.onpointercancel=layer.onpointerup=e=>{
+     if(active!==e.pointerId)return
+     active=null;notebook.marks[page]=marks;persist()
+   }
  }
- ink.onpointerdown=e=>{
- if(!context||mode==='Pan'||active!==null||e.width>28)return
- active=e.pointerId;ink.setPointerCapture(active);marks.push([mode]);add(e)
- }
- ink.onpointermove=e=>{if(active===e.pointerId)add(e)}
- ink.onlostpointercapture=ink.onpointercancel=ink.onpointerup=e=>{
- if(active!==e.pointerId)return
- active=null;put(markKey(),marks)
- }
- ink.undo=()=>{marks.pop();put(markKey(),marks);redraw()}
+ ink.bindSlice=bindSlice
+ bindSlice(ink)
+ ink.undo=()=>{marks.pop();notebook.marks[page]=marks;persist();redraw();paintSlices()}
+ composeSheet()
 }
-function back(){renderId++;doc?.destroy();doc=null;current=null;context=null;home()}
+function back(){editor=null;renderId++;doc?.destroy();doc=null;current=null;context=null;home()}
 window.goBack=()=>{if(picker.open)picker.close();else if(panel.open)panel.close();else if(current)back();else if(tab==='Library'){tab='Briefing';filter='';home()}else return false;return true}
-window.addEventListener('resize',()=>{if(current&&!panel.open)render().catch(e=>toast(e.message))})
+window.addEventListener('resize',()=>{
+ if(!current||panel.open)return
+ if(editor){tools();return}
+ render().catch(e=>toast(e.message))
+})
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button[data-a]')
  if(!b)return
@@ -524,11 +742,51 @@ document.addEventListener('click',async e=>{
  case 'turn':if(page+Number(v)>0&&page+Number(v)<=doc.numPages){page+=Number(v);await render()}break
  case 'jump':dialog('Go to page','<input id="num" type="number" value="'+page+'">'+button('go','Go'));break
  case 'go':{const n=Number($('num').value);if(Number.isInteger(n)&&n>=1&&n<=doc.numPages){page=n;panel.close();await render()}break}
+ case 'insert':startInline();break
+ case 'preferences':identity();break
+ case 'setAuthor':{
+ const name=$('author').value.trim()
+ if(!name){$('author').focus();return}
+ put('pdfnAuthor',name);put('autoText',$('autoText').checked);panel.close()
+ if(current){editor=null;mode='Pan';tools();composeSheet();if(v==='insert')startInline()}
+ break}
+ case 'editInk':editNote(noteAt(v));break
+ case 'finishInk':await finishInk();break
+ case 'transcribe':await finishInk(true);break
+ case 'approveInk':panel.close();await finishInk(true,true);break
+ case 'deleteInk':dialog('Delete this note?', '<p>Remove the handwriting and transcript from this copy.</p>'+button('eraseInk','Delete note','','erase',editor));break
+ case 'eraseInk':
+ panel.close()
+ if(v==='legacy-'+page)localStorage.removeItem(markKey()+'note')
+ notebook.notes=notebook.notes.filter(n=>n.id!==v);editor=null;persist();tools();composeSheet();break
+ case 'layout':notebook.layout=layout()==='inline'?'side':'inline';tools();persist();composeSheet(editor);break
+ case 'findNote':searchNotes();break
+ case 'jumpNote':panel.close();page=noteAt(v).page;await render();composeSheet(v);break
+ case 'exportMenu':exportMenu();break
+ case 'exportFile':{
+ const out=v==='pdfn'&&!$('force').checked?'hidden':$('outLayout').value
+ panel.close();toast('Preparing export…')
+ await writeExport(request,current.id,structuredClone(notebook),v,out)
+ toast('Export complete');break}
+ case 'importFile':{
+ const {paper,data}=await importNotebook(request)
+ library[paper.id]=paper;put('library',library)
+
+ tab='Library';filter='';home()
+ await openPaper(paper,true);break}
  case 'mode':mode=v;tools();break
  case 'zoom':zoom=zoom===2?1:zoom+.5;await render();break
  case 'undo':if(context)$('marks').undo();break
- case 'note':dialog('Note · page '+page,'<textarea rows="6" id="note">'+esc(get(markKey()+'note',''))+'</textarea>'+button('write','Save note','','solid'));break
- case 'write':put(markKey()+'note',$('note').value);panel.close();tools();break
+ case 'note':{
+ const old=noteAt('legacy-'+page)
+ if(old&&(old.strokes.length||old.author!==(author()||'Reader'))){editNote(old);break}
+ dialog('Note · page '+page,'<textarea rows="6" id="note">'+esc(old?.text||get(markKey()+'note',''))+'</textarea>'+button('write','Save note','','solid'));break}
+ case 'write':{
+ const text=$('note').value
+ put(markKey()+'note',text)
+ notebook.notes=notebook.notes.filter(n=>n.id!=='legacy-'+page)
+ if(text)notebook.notes.push({id:'legacy-'+page,page,at:1,text,author:author()||'Reader',strokes:[]})
+ persist();panel.close();tools();composeSheet();break}
  case 'reference':await viewCitation(v);break
  case 'at':{
  const field=$('question')

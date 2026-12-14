@@ -1,0 +1,57 @@
+# PDFN 1
+
+PDFN is Folio Ink’s experimental, open PDF extension. A `.pdfn` file is a PDF containing an ordinary page presentation and two embedded files. It is a project format, with no claim of registration or support from third-party readers. Some viewers require a copy renamed to `.pdf`. PDF optimizers and print-to-PDF can strip attachments.
+
+## Desktop CLI
+
+Use Node.js 22.7+ or 24. Extract the entire CLI zip, keeping the assets folder beside cli. No package installation, login or network access is required. These commands also work from the repository root.
+
+```sh
+node cli/pdfn.mjs import source.pdf book.pdfn
+node cli/pdfn.mjs notes book.pdfn
+node cli/pdfn.mjs search book.pdfn "attention"
+node cli/pdfn.mjs original book.pdfn untouched.pdf
+node cli/pdfn.mjs render book.pdfn inline.pdf inline
+node cli/pdfn.mjs render book.pdfn margin.pdf side
+node cli/pdfn.mjs force book.pdfn visible.pdfn inline
+```
+
+Use distinct destination paths. The CLI refuses to overwrite existing files. `render` produces a presentation PDF. `force` additionally retains the original and the editable payload in PDFN. `notes` writes the manifest as JSON. Search matches transcript or author, case-insensitively. Import initializes an unannotated document. The renderer and CLI share assets/pdfn.mjs with the Android reader.
+
+## Container
+
+The PDF catalog's Names → EmbeddedFiles → Names array pairs filenames with file specifications. Each EF → F stream carries the corresponding bytes. PDFN 1 writers use a flat name tree with exactly these two entries.
+
+| File | Contents |
+|---|---|
+| original.pdf | Byte-for-byte source PDF including all source pages. |
+| pdfn.json | UTF-8 JSON with format, version, bibliographic metadata and editable layers. |
+
+The original is authoritative. The container’s visible pages are a generated presentation. Never re-render from those pages, which would duplicate the notes. A hidden preview still **contains** the notes. For a clean copy, explicitly export the original. Only share papers you have permission to redistribute.
+
+```json
+{
+  "format": "PDFN",
+  "version": 1,
+  "paper": {"id": "1706.03762", "title": "Attention Is All You Need"},
+  "layout": "inline",
+  "preview": "side",
+  "marks": {"1": [["Highlight", [0.12, 0.3], [0.4, 0.3]]]},
+  "notes": [{
+    "id": "n1",
+    "page": 1,
+    "at": 0.47,
+    "author": "Alex Chen",
+    "created": "2026-12-14T00:00:00Z",
+    "strokes": [[[20, 15], [30, 60], [47, 18]]],
+    "text": "Why attention?"
+  }]
+}
+```
+
+- Page numbers start at 1. Anchors are fractions of height from the top of the original displayed crop box, after rotation. Sort ascending by anchor and preserve array order for ties. Page pen and highlight points use normalized x and y in that same box. Modes are Pen and Highlight.
+- Each note has a unique string ID within the document. Author is a self-entered display name, not a verified identity. Creation time is optional ISO 8601. Each stroke is an ordered polyline of x,y pairs measured from the top left of a writing area 1,000 units wide. Positive y grows downwards in the same units. The current implementation bounds y below 100,000 units. Text is a separate searchable transcription or user-entered note. Optional manual and dirty flags track corrections and new handwriting.
+- Layout records the editor preference, inline or side. Preview can be hidden, inline or side. For inline, slice original content and marks at each anchor and offset all following portions by the note height. For side, keep the primary page intact, expand its width and stack notes in the margin without overlap. Render all strokes, author labels and transcript text. Extend the page as needed. Very large pages scale to fit 14,400 PDF units.
+- An ordinary rendered PDF omits the PDFN payload. It still contains visible ink and searchable transcript text. Recomposition may change links, metadata, accessibility tags and text extraction order. Original PDF export preserves the exact input. No encryption or signature preservation is promised for generated presentations.
+- The app creates a PDFN base on first download or on opening an older download. IndexedDB stores the base and the live manifest separately to avoid rewriting the PDF on every stroke. Export assembles the current state. Import uses a new local identifier, so importing a second copy never replaces an existing notebook. Threads and credentials are excluded.
+- Use unencrypted, trusted PDFs. Very large files or long handwriting images can exceed tablet memory. The bundled Noto Sans font supports Latin, Greek and Cyrillic. Other scripts may display incompletely in the rendered PDF. The editable JSON retains Unicode. Handwriting transcription uses the connected ChatGPT plan only after opt-in. The CLI does not perform OCR.

@@ -3,7 +3,7 @@ export function belongsTo(key,root){
  return key===root||key.startsWith(root+':')
 }
 function requireScope(root){
- if(root!=='discovery'&&!/^chat:(?:[a-zA-Z.-]+\/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?$/.test(root)){
+ if(root!=='discovery'&&!/^chat:pdfn-[a-f0-9-]{36}$/.test(root)&&!/^chat:(?:[a-zA-Z.-]+\/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?$/.test(root)){
    throw Error('A paper or main-page history is required')
  }
 }
