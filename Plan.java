@@ -27,8 +27,13 @@ final class Plan {
     Plan(Activity a){
         activity=a;
         prefs=a.getSharedPreferences("plan",0);
-        host=prefs.getString("host",UUID.randomUUID().toString());
+        host=hostId(prefs.getString("host",null));
         prefs.edit().putString("host",host).apply();
+    }
+    // Upgrade the original bare UUID in place, keeping the same host across sign-ins.
+    static String hostId(String saved){
+        if(saved==null)return "urn:uuid:"+UUID.randomUUID();
+        return saved.startsWith("urn:")?saved:"urn:uuid:"+saved;
     }
     private static void check(boolean ok,String message)throws IOException{
         if(!ok)throw new IOException(message);

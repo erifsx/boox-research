@@ -1,10 +1,18 @@
-# Folio Ink 0.26
+# Folio Ink 0.27
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
 
 [Design audit and before-and-after comparison](DESIGN.md)
 
-**Updating from 0.18 through 0.25** — Install the APK over Folio Reader to keep your library.
+**Updating from 0.18 through 0.26** — Install the APK over Folio Reader to keep your library.
+
+### Reader fixes in 0.27
+
+- **ChatGPT sign-in** now sends the saved device UUID with the [required URI prefix](https://developers.openai.com/siwc/token-sharing-open-source/). Close the old error tab and start a fresh sign-in from Settings. You can keep your library and app data.
+- **Handwriting** requests unbuffered stylus input from Android. During a stroke the editor draws only new segments on a temporary canvas. On lift it saves the vector path, groups rapid saves and starts the one-second transcription timer. Actual pen latency depends on the display, firmware and WebView.
+- **Two-column PDFs** use the highlighted column for writing and display. The other column keeps its place until the text rejoins. The app looks for a gutter in the PDF text near the passage. Scans, complex figures and ambiguous layouts can still give full-width notes. Open an older annotated page in Folio before exporting to apply detection. PDFN stores the column for desktop rendering.
+
+[Reader screenshot](docs/reader/columns27.png) from [SCHetch, Luo et al.](https://arxiv.org/abs/2612.19037v1) in the Chromium test harness · [Offline handwriting on Android](docs/reader/tablet/offline27.png) · [Android 16 tablet run](https://github.com/erifsx/boox-research/actions/runs/49407780161)
 
 **Moving from 0.17** — This build installs alongside Folio Ink as **Folio Reader** (`io.erifsx.folioink.reader`). The previous signing key was lost in a workspace reset. Keep your old app installed. Use Export → Export PDFN there and Library → Import file here for each notebook. Check the imported notes before removing any old files. Chat histories and settings stay in the old app. Sign in again in the new one.
 
@@ -59,7 +67,7 @@ Earlier portrait renders of the bundled interface in Chromium at 1860 × 2480. T
 
 ## Try it
 
-1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.26/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `bcfed100722e417c121a6ccda101cfb2b05e9a17d9157250060f9d790848fdad`.
+1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.27/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `8a9fcdfde735bf90ca97ccf92e3572321aa28206989454531fdbe0bf6c5e21b6`.
 2. The sample edition starts with three older papers. Tap Refresh to fetch up to 40 newest submissions across the selected topics. Tap + Topics to replace the AI, language and machine learning categories with your categories or search phrases. Topics are combined with OR. Filters apply within this batch. arXiv updates on its own publication schedule.
 3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. At **Fit width** in **Pan**, tap the right edge or swipe left to advance. Tap the left edge or swipe right to go back. Use one finger on the paper. The outer 10% on each side accepts taps (48–96 CSS pixels). Vertical swipes scroll. When zoomed in, drag to pan in either direction. Page gestures are disabled while editing or using annotation tools. Use the footer menu to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes recent ink or a highlight without attached notes. Tap near the center in Pan to show or hide the tools.
 4. New downloads get a PDFN notebook automatically. Existing downloads convert on opening. Keep exported backups because uninstalling or clearing app storage removes the library and edits. Large papers can exceed device memory. The download cap is 100 MB. The reader uses WebView ink without native Boox pen acceleration.
@@ -184,7 +192,7 @@ Recognition starts **one second** after lifting the pen. Each new stroke restart
 
 Use **Notebook → Export** to choose the exact original, editable PDFN or a rendered PDF. **Force visible notes in PDFN** is on by default. Turn it off to leave ordinary viewer pages unmarked while keeping notes embedded. **Library → Import file** opens an independent editable copy. Notes by another author have a **Reply** action which inserts a separate note at the same point. Author names are self-reported. Sync imports separate copies. It does not merge annotations.
 
-[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.26/pdfn-cli.zip) · [Format and command reference](PDFN.md)
+[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.27/pdfn-cli.zip) · [Format and command reference](PDFN.md)
 
 | Growing writing area | Inline | Alongside | Two authors |
 |---|---|---|---|

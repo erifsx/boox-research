@@ -19,6 +19,10 @@ public class PlanTest {
     }
     static String stream(String s)throws Exception{return Plan.stream(new BufferedReader(new StringReader(s)));}
     public static void main(String[] args)throws Exception{
+        String host=Plan.hostId(null);
+        if(!host.startsWith("urn:uuid:")||java.util.UUID.fromString(host.substring(9)).version()!=4
+            ||!host.equals(Plan.hostId(host.substring(9)))||!host.equals(Plan.hostId(host)))
+            throw new AssertionError("SIWC host ID creation, migration or reuse");
         KeyPairGenerator gen=KeyPairGenerator.getInstance("RSA");gen.initialize(2048);
         KeyPair pair=gen.generateKeyPair();
         RSAPublicKey pub=(RSAPublicKey)pair.getPublic();

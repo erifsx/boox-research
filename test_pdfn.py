@@ -48,7 +48,13 @@ with sync_playwright() as pw:
     p.wait_for_selector('#viewport[aria-busy=false]')
     click('Highlight')
     box=p.locator('#marks').bounding_box()
-    p.mouse.click(380,box['y']+box['height']*.47)
+    columns='--columns' in sys.argv # arXiv 2612.19037v1
+    if columns:
+        p.mouse.move(box['x']+box['width']*.10,box['y']+box['height']*.394)
+        p.mouse.down()
+        p.mouse.move(box['x']+box['width']*.42,box['y']+box['height']*.44,steps=6)
+        p.mouse.up()
+    else:p.mouse.click(380,box['y']+box['height']*.47)
     click('Add note')
     p.locator('#author').fill('Alex Chen')
     assert not p.locator('#localInk').is_checked()
@@ -185,6 +191,55 @@ with sync_playwright() as pw:
         for i,char in enumerate(text):
             for line in paths.get(char,[]):draw([(x+a+b*-.12,25+b+i%3) for a,b in line])
             x+=49 if char=='W' else 27
+    def export(which):
+        p.evaluate('window.finished=false')
+        click('Export')
+        click(which)
+        p.wait_for_timeout(100)
+        for _ in range(300):
+            if p.evaluate('window.finished'): break
+            if 'Preparing' not in p.locator('#status').inner_text(): print(p.locator('#status').inner_text())
+            p.wait_for_timeout(100)
+        assert p.evaluate('window.finished')
+        f=out/p.evaluate('filename')
+        f.write_bytes(b''.join(base64.b64decode(c) for c in p.evaluate('chunks')))
+        print(f, f.stat().st_size)
+        return f
+    if columns:
+        print(p.locator('.fragment').evaluate_all('els=>els.map(e=>[e.width,e.height,e.dataset.left])'))
+        assert .44<p.locator('.writingPad').bounding_box()['width']/box['width']<.56
+        pad=p.locator('.writingPad').bounding_box()
+        p.mouse.move(pad['x']+30,pad['y']+24)
+        p.mouse.down()
+        p.mouse.move(pad['x']+100,pad['y']+60,steps=30)
+        assert not p.locator('.writingPad path').count()
+        assert p.eval_on_selector('.liveInk canvas', '''c=>c.getContext('2d')
+            .getImageData(0,0,c.width,c.height).data.some(x=>x!==0)''')
+        p.mouse.up()
+        assert p.locator('.writingPad path').count()==1
+        p.locator('[data-a=inkUndo]').click()
+        write('Why?')
+        p.locator('#transcript').fill('Why?')
+        click('Done')
+        p.wait_for_selector('.noteText')
+        p.eval_on_selector('#viewport','v=>v.scrollTop=115')
+        if p.locator('#readerNav').is_visible():p.mouse.click(660,310)
+        p.wait_for_selector('#readerNav[hidden]',state='attached')
+        shot('Columns')
+        assert p.locator('.fragment[data-left="0"]').count()>=2
+        assert p.locator('.inkNote').bounding_box()['width']<box['width']*.56
+        export('Export PDFN')
+        export('Rendered PDF')
+        click('Highlight')
+        other=p.locator('.fragment:not([data-left="0"])').bounding_box()
+        p.mouse.click(other['x']+other['width']*.34,other['y']+70)
+        click('Add note')
+        p.wait_for_selector('.writing')
+        assert p.locator('.writing').bounding_box()['x']>=box['width']*.45
+        assert p.locator('.inkNote').first.bounding_box()['x']<box['width']*.1
+        print('Live trail, vector commit, left note and right-column coordinates passed')
+        browser.close()
+        sys.exit(0)
     write('Why attention? Why not RNN?')
     before=p.locator('.writingPad').bounding_box()['height']
     draw([(35,221),(78,235),(119,212)])
@@ -216,20 +271,6 @@ with sync_playwright() as pw:
     assert p.locator('#noteHits button').count()==1
     p.locator('#noteHits button').click()
     p.wait_for_selector('.noteText')
-    def export(which):
-        p.evaluate('window.finished=false')
-        click('Export')
-        click(which)
-        p.wait_for_timeout(100)
-        for _ in range(300):
-            if p.evaluate('window.finished'): break
-            if 'Preparing' not in p.locator('#status').inner_text(): print(p.locator('#status').inner_text())
-            p.wait_for_timeout(100)
-        assert p.evaluate('window.finished')
-        f=out/p.evaluate('filename')
-        f.write_bytes(b''.join(base64.b64decode(c) for c in p.evaluate('chunks')))
-        print(f, f.stat().st_size)
-        return f
     assert export('Original PDF').read_bytes()==source.read_bytes()
     export('Export PDFN')
     export('Rendered PDF')

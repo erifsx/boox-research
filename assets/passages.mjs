@@ -110,3 +110,69 @@ export function remap(data,old,next,current){
  data.marks=moved
  return locate(first(current))
 }
+
+// Look for a continuous gutter between two populated text runs near this
+// passage. A title or a later full-width paragraph can cross the same x.
+export function columnAt(words,h){
+ const [page,,,,bottom]=h.boxes.at(-1)
+ const local=words.filter(w=>Math.abs(w.bottom-bottom)<.095)
+ let best=null,score=0
+ for(let i=0;i<=20;i++){
+   const x=.5+(i%2?1:-1)*Math.ceil(i/2)*.005
+   const crosses=w=>w.left<x+.009&&w.right>x-.009
+   let start=0,end=1
+   for(const w of words)if(crosses(w)){
+     if(w.bottom<=bottom-.002)start=Math.max(start,w.bottom)
+     else end=Math.min(end,w.top)
+   }
+   if(end<=bottom+.003)continue
+   const boxes=h.boxes.filter(b=>b[0]===page)
+   const right=boxes.every(b=>b[1]>=x)
+   if(!right&&!boxes.every(b=>b[3]<=x))continue
+   const rows=[new Set(),new Set()]
+   let gap=.06
+   for(const w of local){
+     if(w.top<start||w.bottom>end)continue
+     const distance=Math.max(x-w.right,w.left-x)
+     if(distance>.087)continue
+     gap=Math.min(gap,distance)
+     rows[Number(w.left>x)].add(Math.round(w.bottom*70))
+   }
+   const count=Math.min(...rows.map(r=>r.size))
+   if(count>=4&&count*gap>score){
+     score=count*gap
+     best={x,right,end}
+   }
+ }
+ return best
+}
+
+// Shared by the reader and PDF export. Synchronize the lanes again before
+// full-width content, keeping the shorter column stationary up to that point.
+export function noteBands(notes){
+ const bands=[]
+ let from=0
+ function full(to,list=[]){
+   if(to>from||list.length)bands.push({from,to,lanes:[{left:0,right:1,notes:list}]})
+   from=to
+ }
+ for(let i=0;i<notes.length;){
+   const n=notes[i++],c=n.column
+   if(!c){full(n.at,[n]);continue}
+   full(n.at)
+   const lanes=[{left:0,right:c.x,notes:[]},{left:c.x,right:1,notes:[]}]
+   lanes[+c.right].notes.push(n)
+   let to=c.end
+   while(i<notes.length&&notes[i].at<to){
+     const next=notes[i],d=next.column
+     if(!d||Math.abs(d.x-c.x)>.012){to=next.at;break}
+     lanes[+d.right].notes.push(next)
+     to=Math.min(to,d.end)
+     i++
+   }
+   bands.push({from,to,lanes})
+   from=to
+ }
+ full(1)
+ return bands
+}

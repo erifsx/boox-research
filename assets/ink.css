@@ -391,3 +391,6 @@ dialog:has(#lightSheet)::backdrop{background:transparent}
 .providerSwitch input:checked+span:before{margin-left:auto;background:white}
 .providerSwitch input:focus-visible+span{outline:2px solid var(--ink);outline-offset:3px}
 #webSetup{margin-top:22px}
+.liveInk{position:relative;overflow:hidden;margin:5px 0}
+.liveInk .writingPad{margin:0;border:0}
+.liveInk canvas{position:absolute;left:0;pointer-events:none}

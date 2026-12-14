@@ -2,7 +2,7 @@ import {providers,lookup} from './search.js'
 import {append,checkpoint} from './ink-recognition.js'
 import {reflow} from './notebook.js'
 import {appearance} from './documents.mjs'
-import {palette,pdfWords,anchor,attach as attachHighlight,selection} from './passages.mjs'
+import {palette,pdfWords,columnAt,noteBands,anchor,attach as attachHighlight,selection} from './passages.mjs'
 import {ensureNotebook,saveNotes,writeExport,importNotebook,original,recognize} from './notebook.js'
 import {inkBottom,marginInk,marginSizes} from './pdfn.mjs'
 import {belongsTo,historyKeys,removeHistory} from './history.js'
@@ -665,7 +665,25 @@ function togglePlacement(n){
  else n.placement=next
  persist()
 }
-const persist=()=>saveNotes(current.id,notebook)
+// Coalesce IndexedDB clones across quick strokes. Flush before backgrounding.
+let pendingInk
+function flushInk(){
+ if(!pendingInk)return
+ const {timer,id,data}=pendingInk
+ clearTimeout(timer);pendingInk=null
+ return saveNotes(id,data)
+}
+function queueInkSave(){
+ if(pendingInk?.data!==notebook)flushInk()
+ clearTimeout(pendingInk?.timer)
+ pendingInk={id:current.id,data:notebook,timer:setTimeout(flushInk,180)}
+}
+document.addEventListener('visibilitychange',flushInk)
+window.addEventListener('pagehide',flushInk)
+function persist(){
+ if(pendingInk?.data===notebook)return flushInk()
+ return saveNotes(current.id,notebook)
+}
 const textOnly=()=>get('textOnlyNotes',false)===true
 function ruling(){
  const style=get('inkRuling','plain')
@@ -716,9 +734,13 @@ function passagePosition(h){
  const [,l,t,r,b]=boxes.at(-1)
  const layers=$('segments')?[...document.querySelectorAll('.fragment')]:[$('marks')]
  const center=(t+b)/2*$('paper').height
- const layer=layers.find(el=>(+el.dataset.to||el.height)>=center)||layers.at(-1)
+ const px=(l+r)/2*$('paper').width
+ const layer=layers.find(el=>{
+   const left=+el.dataset.left||0,top=+el.dataset.from||0
+   return left<=px&&px<left+el.width&&top<=center&&center<top+el.height
+ })||layers.at(-1)
  const rect=layer.getBoundingClientRect()
- return [rect.left+(l+r)/2*rect.width,rect.top+(center-(+layer.dataset.from||0))/layer.height*rect.height]
+ return [rect.left+(px-(+layer.dataset.left||0))/layer.width*rect.width,rect.top+(center-(+layer.dataset.from||0))/layer.height*rect.height]
 }
 function showPassage(h){
  const [x,y]=passagePosition(h)
@@ -995,28 +1017,56 @@ function noteBlock(n){
    n.transcribedStrokes=n.strokes.length
    persist()
  }
- let active=null,path,stroke
+ // Keep a viewport-sized live trail even in very long notes. Commit the
+ // vector once at lift so earlier ink never needs rebuilding during a move.
+ const surface=document.createElement('div'),live=document.createElement('canvas')
+ surface.className='liveInk'
+ pad.replaceWith(surface);surface.append(pad,live)
+ const ctx=live.getContext('2d',{desynchronized:true})
+ let active=null,stroke,bounds,origin,raw
  function point(e){
-   const r=pad.getBoundingClientRect()
-   const x=Math.max(0,Math.min(1000,Math.round((e.clientX-r.left)*1000/r.width)))
-   const y=Math.max(0,Math.min(99999,Math.round((e.clientY-r.top)*1000/r.width)))
-   // Grow in full lines below the nib without changing the scale or scroll offset.
-   const step=lineStep*1000/r.width
+   const scale=1000/bounds.width
+   const x=Math.max(0,Math.min(1000,Math.round((e.clientX-bounds.left)*scale)))
+   const y=Math.max(0,Math.min(99999,Math.round((e.clientY-bounds.top)*scale)))
+   const step=lineStep*scale
    if(y>=height-2*step){height=Math.ceil(y+5*step);size()}
+   const [a,b]=stroke.at(-1)||[x,y]
+   if(stroke.length&&a===x&&b===y)return
    stroke.push([x,y])
-   path.setAttribute('d',strokePath(stroke))
+   ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(x+(stroke.length===1?.1:0),y);ctx.stroke()
  }
  pad.onpointerdown=e=>{
    if(active!==null||e.width>28||e.button!==0)return
    stopInk(current.id,n)
    n.transcribedStrokes=checkpoint(n)
    active=e.pointerId;pad.setPointerCapture(active)
-   stroke=[];path=pathFor(stroke);n.strokes.push(stroke);point(e)
+   bounds=pad.getBoundingClientRect()
+   origin=Math.max(0,-bounds.top)
+   live.style.top=origin+'px'
+   const width=Math.min(3200,Math.ceil(bounds.width*devicePixelRatio))
+   const pixels=Math.ceil(innerHeight*width/bounds.width)
+   if(live.width!==width||live.height!==pixels){live.width=width;live.height=pixels}
+   live.style.height=innerHeight+'px'
+   ctx.setTransform(width/1000,0,0,width/1000,0,-origin*width/bounds.width)
+   ctx.lineCap='round';ctx.lineWidth=3;ctx.strokeStyle='#193f76'
+   stroke=[];raw=false;point(e)
  }
- pad.onpointermove=e=>{if(active===e.pointerId)point(e)}
+ function sampleInk(e){
+   if(active!==e.pointerId)return
+   if(e.type==='pointerrawupdate')raw=true
+   else if(raw)return
+   for(const sample of e.getCoalescedEvents?.()||[])point(sample)
+   point(e)
+ }
+ pad.addEventListener('pointerrawupdate',sampleInk,{passive:true})
+ pad.onpointermove=sampleInk
  pad.onlostpointercapture=pad.onpointercancel=pad.onpointerup=e=>{
    if(active!==e.pointerId)return
-   active=null;scheduleInk(n);persist()
+   if(e.type==='pointerup')point(e)
+   active=null
+   pathFor(stroke);n.strokes.push(stroke)
+   ctx.resetTransform();ctx.clearRect(0,0,live.width,live.height)
+   scheduleInk(n);queueInkSave()
    if(e.type==='pointerup')advanceAfterPause(pad,n,e.clientY)
  }
  block.querySelector('[data-a=moreInk]').onclick=()=>{
@@ -1051,36 +1101,52 @@ function composeSheet(focus){
  main.className='noteBody'
  segments.append(main)
  if(side){aside.className='noteColumn';segments.append(aside)}
- let start=0
- function fragment(end){
-   const a=Math.round(start*paper.height),b=Math.round(end*paper.height)
-   if(b<=a)return
-   const slice=document.createElement('canvas')
-   slice.className='fragment';slice.width=paper.width;slice.height=b-a
-   slice.dataset.from=a;slice.dataset.to=b
-   slice.style.touchAction=mode==='Pan'?'auto':'none'
-   ink.bindSlice(slice)
-   main.append(slice)
-   start=end
- }
- const margins=[]
+ const margins=[],inline=[]
  for(const n of notes){
-   if(side&&inMargin(n)){margins.push(n);continue}
-   fragment(n.at)
-   const block=noteBlock(n)
-   block.dataset.anchor=n.at
-   main.append(block)
- }
- fragment(1)
- if(side){
-   const inline=[...main.querySelectorAll('.inkNote')]
-   const height=main.clientWidth*paper.height/paper.width
-   for(const n of margins){
-     const shift=inline.reduce((sum,el)=>sum+(Number(el.dataset.anchor)<n.at?el.offsetHeight:0),0)
-     const block=noteBlock(n)
-     block.style.marginTop=Math.max(0,n.at*height+shift-aside.offsetHeight)+'px'
-     aside.append(block)
+   const h=notebook.highlights.find(h=>h.id===n.highlightId)
+   if(h&&!notebook.source&&ink.words.length){
+     const column=columnAt(ink.words,h)
+     if(column&&column.end>n.at)n.column=column
+     else delete n.column
    }
+   if(side&&inMargin(n))margins.push(n)
+   else inline.push(n)
+ }
+ for(const {from,to,lanes} of noteBands(inline)){
+   const row=lanes.length===1?main:document.createElement('div')
+   if(row!==main){
+     row.style.display='flex'
+     main.append(row)
+   }
+   for(const lane of lanes){
+     const left=Math.round(lane.left*paper.width),width=Math.round(lane.right*paper.width)-left
+     const parent=row===main?main:document.createElement('div')
+     if(parent!==main){
+       parent.style.cssText='min-width:0;width:'+width/paper.width*100+'%'
+       row.append(parent)
+     }
+     let start=Math.round(from*paper.height)
+     function fragment(end){
+       const bottom=Math.round(end*paper.height)
+       if(bottom<=start)return
+       const slice=document.createElement('canvas')
+       slice.className='fragment';slice.width=width;slice.height=bottom-start
+       Object.assign(slice.dataset,{from:start,to:bottom,left})
+       slice.style.touchAction=mode==='Pan'?'auto':'none'
+       ink.bindSlice(slice)
+       parent.append(slice)
+       start=bottom
+     }
+     for(const n of lane.notes){fragment(n.at);parent.append(noteBlock(n))}
+     fragment(to)
+   }
+ }
+ for(const n of margins){
+   const h=notebook.highlights.find(h=>h.id===n.highlightId)
+   const y=h?passagePosition(h)[1]-main.getBoundingClientRect().top:n.at*main.clientWidth*paper.height/paper.width
+   const block=noteBlock(n)
+   block.style.marginTop=Math.max(0,y-aside.offsetHeight)+'px'
+   aside.append(block)
  }
  paintSlices()
  if(focus)requestAnimationFrame(()=>{
@@ -1091,7 +1157,7 @@ function composeSheet(focus){
 function paintSlices(){
  for(const el of document.querySelectorAll('#segments .fragment')){
    const ctx=el.getContext('2d'),from=+el.dataset.from
-   for(const layer of [$('paper'),$('marks')])ctx.drawImage(layer,0,from,el.width,el.height,0,0,el.width,el.height)
+   for(const layer of [$('paper'),$('marks')])ctx.drawImage(layer,+el.dataset.left,from,el.width,el.height,0,0,el.width,el.height)
  }
 }
 // Each document/note owns its timer. Done only closes the editor.
@@ -1314,12 +1380,22 @@ async function render(){
      const r=layer.getBoundingClientRect()
      const x=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))
      const y=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))
-     return [x,Math.min(1,((+layer.dataset.from||0)+y*layer.height)/canvas.height)]
+     return [((+layer.dataset.left||0)+x*layer.width)/canvas.width,Math.min(1,((+layer.dataset.from||0)+y*layer.height)/canvas.height)]
    }
    function add(e){
      const pos=point(e)
      if(mode==='Highlight')draft=selection(words,page,start,pos,get('tint','Mint'))
-     else if(mode==='Pen')marks.at(-1).push(pos)
+     else if(mode==='Pen'){
+       const stroke=marks.at(-1),prev=stroke.at(-1)
+       stroke.push(pos)
+       if(stroke.length>2){
+         const ctx=layer.getContext('2d'),x=+layer.dataset.left||0,y=+layer.dataset.from||0
+         ctx.lineWidth=canvas.width*.0025;ctx.lineCap='round';ctx.strokeStyle='#174881'
+         ctx.beginPath();ctx.moveTo(prev[0]*canvas.width-x,prev[1]*canvas.height-y)
+         ctx.lineTo(pos[0]*canvas.width-x,pos[1]*canvas.height-y);ctx.stroke()
+       }
+       return
+     }
      redraw();paintSlices()
    }
    function commit(e){
@@ -1361,7 +1437,7 @@ async function render(){
      }else if(mode==='Highlight'){
        if(e.type==='pointerup'){add(e);commit(e)}
        else{draft=null;repaint()}
-     }else{history.push('mark');notebook.marks[page]=marks;persist()}
+     }else{repaint();history.push('mark');notebook.marks[page]=marks;persist()}
    }
  }
  ink.bindSlice=bindSlice

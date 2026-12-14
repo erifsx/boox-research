@@ -64,3 +64,15 @@ handwritten.marginInk='large'
 const reflowed=await create(bytes,{...data,notes:[handwritten]},{layout:'side',fontBytes})
 assert.deepEqual((await unpack(reflowed)).data.notes[0],handwritten)
 console.log('Word wrapping, dots, long strokes, original layout and saved sizes passed')
+
+const columns=blank({})
+columns.notes=[false,true].map((right,i)=>({id:String(i),author:'A',page:1,at:.35,text:'Test',strokes:[],column:{x:.5,right,end:.8}}))
+const parallel=await create(bytes,columns,{layout:'inline',fontBytes})
+assert.deepEqual((await unpack(parallel)).data.notes,columns.notes)
+const height=async file=>(await lib.PDFDocument.load(file)).getPage(0).getHeight()
+columns.notes[1].column.right=false
+const stacked=await create(bytes,columns,{layout:'inline',fontBytes})
+assert.equal((await height(parallel)-800)*2,await height(stacked)-800)
+columns.notes[1].column.end=.1
+assert.throws(()=>validate(columns,2))
+console.log('PDFN parallel and stacked columns, metadata and invalid bounds passed')

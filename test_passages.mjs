@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {convert} from './assets/documents.mjs'
-import {anchor,remap,selection,attach,palette} from './assets/passages.mjs'
+import {columnAt,noteBands,anchor,remap,selection,attach,palette} from './assets/passages.mjs'
 import {validate,create,unpack} from './assets/pdfn.mjs'
 const font=face=>readFile('assets/'+(face||'note')+'.ttf')
 const sample=Buffer.from('<p>'+Array.from({length:1500},(_,i)=>'word'+i).join(' ')+'</p>')
@@ -53,3 +53,20 @@ if(process.argv[2])for(const ext of ['html','doc','docx','rtf','epub','mobi']){
  assert.equal(before.words(1)[0].text,after.words(1)[0].text)
  console.log(ext,'typography passed')
 }
+
+const body=Array.from({length:15},(_,i)=>[.43,.52].map(left=>({
+ left,right:left+.05,top:.32+.016*i,bottom:.332+.016*i
+}))).flat()
+const span=top=>({left:.37,right:.65,top,bottom:top+.014})
+const paper=[span(.1),...body,span(.58)]
+const quote=(x,r)=>({boxes:[[1,x,.38,r,.396]]})
+const left=columnAt(paper,quote(.1,.48)),right=columnAt(paper,quote(.54,.8))
+assert.deepEqual(left,{x:.5,right:false,end:.58})
+assert.deepEqual(right,{...left,right:true})
+assert.equal(columnAt(paper,quote(.25,.75)),null)
+assert.equal(columnAt(body.map(w=>span(w.top)),quote(.1,.18)),null)
+assert.equal(columnAt([],quote(.2,.3)),null)
+const bands=noteBands([{at:.4,column:left},{at:.45,column:right},{at:.62}])
+assert.deepEqual(bands.map(b=>[b.from,b.to,b.lanes.length]),[[0,.4,1],[.4,.58,2],[.58,.62,1],[.62,1,1]])
+assert.deepEqual(bands[1].lanes.map(l=>l.notes[0].at),[.4,.45])
+console.log('Independent columns, spanning text and single-column fallback passed')

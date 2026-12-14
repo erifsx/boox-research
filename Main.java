@@ -63,7 +63,14 @@ public class Main extends Activity {
         frontlight=Frontlight.detect();
         if(frontlight==null)windowLight(getPreferences(MODE_PRIVATE).getInt("brightness",-1));
         plan=new Plan(this);
-        view=new WebView(this);
+        view=new WebView(this){
+            @Override public boolean onTouchEvent(android.view.MotionEvent e){
+                if(e.getActionMasked()==android.view.MotionEvent.ACTION_DOWN
+                        &&e.getToolType(0)==android.view.MotionEvent.TOOL_TYPE_STYLUS)
+                    requestUnbufferedDispatch(e);
+                return super.onTouchEvent(e);
+            }
+        };
         setContentView(view);
         WebSettings s=view.getSettings();
         s.setJavaScriptEnabled(true);
@@ -113,7 +120,7 @@ public class Main extends Activity {
         if(!url.getProtocol().equals("https") || url.getUserInfo()!=null)throw new IOException("Use an HTTPS address");
         HttpURLConnection c=(HttpURLConnection)url.openConnection();
         try {
-            c.setRequestProperty("User-Agent","FolioInk/0.26 (personal arXiv reader)");
+            c.setRequestProperty("User-Agent","FolioInk/0.27 (personal arXiv reader)");
             c.setConnectTimeout(20000);
             c.setReadTimeout(60000);
             int status=c.getResponseCode();

@@ -1,4 +1,4 @@
-import {palette} from './passages.mjs'
+import {palette,noteBands} from './passages.mjs'
 // PDFN 1. A regular PDF plus two required attachments and an optional native source. Coordinates use the displayed crop box.
 const module=await import('./pdf-lib.min.js')
 const lib=module.default||globalThis.PDFLib
@@ -27,6 +27,10 @@ export function validate(data,count){
  for(const n of data.notes){
    assert(page(n.page)&&unit(n.at)&&typeof n.author==='string'&&typeof n.text==='string'&&typeof n.id==='string'&&!ids.has(n.id))
    assert(n.placement===undefined||['inline','side'].includes(n.placement))
+   if(n.column!==undefined){
+     const c=n.column
+     assert(c&&unit(c.x)&&c.x>=.45&&c.x<=.55&&typeof c.right==='boolean'&&unit(c.end)&&c.end>n.at)
+   }
    assert(n.marginInk===undefined||(typeof n.marginInk==='string'&&Object.hasOwn(marginSizes,n.marginInk)))
    if(n.highlightId!==undefined)assert(highlights.get(n.highlightId)?.boxes.at(-1)[0]===n.page)
    ids.add(n.id)
@@ -170,28 +174,46 @@ async function draw(out,src,idx,notes,marks,highlights,font,placement){
  const embedded=hasContents&&await out.embedPage(original,{left:box.x,bottom:box.y,right:box.x+w,top:box.y+h})
  const marginWidth=W*.63
  let offset=0,bottom=0
- // Place margin notes at the original split before inserting inline notes at the same anchor.
- const blocks=notes.slice().sort((a,b)=>a.at-b.at||Number(placement(b))-Number(placement(a))).map(n=>{
-   const side=placement(n),width=side?marginWidth:W
+ const blocks=[],pieces=[]
+ function add(n,x,width,top){
    const lines=wrap(n.text,font,11,width-32)
    const label=wrap(n.author+'  ·  '+(n.created||'').slice(0,10),font,10,width-32)
-   const display=side?marginInk(n):n
+   const display=placement(n)?marginInk(n):n
    const ink=display.strokes.length?(inkBottom(display)+20)*(width-32)/1000:0
    const height=36+14*label.length+ink+15*lines.length
-   const top=side?Math.max(n.at*H+offset,bottom):n.at*H+offset
-   if(side)bottom=top+height+8
-   else offset+=height
-   return {n:display,top,height,lines,label,ink,width,side}
- })
+   blocks.push({n:display,top,height,lines,label,ink,width,x})
+   return height
+ }
+ for(const {from,to,lanes} of noteBands(notes.filter(n=>!placement(n)))){
+   let next=offset
+   for(const {left,right,notes:list} of lanes){
+     const x=left*W,width=(right-left)*W
+     let a=from*H,shift=offset
+     for(const n of list){
+       pieces.push({a,b:n.at*H,shift,x,width})
+       a=n.at*H
+       shift+=add(n,x,width,a+shift)
+     }
+     pieces.push({a,b:to*H,shift,x,width})
+     next=Math.max(next,shift)
+   }
+   offset=next
+ }
+ for(const n of notes.filter(placement)){
+   const y=n.at*H,x=n.column?.right?W:0
+   const part=pieces.find(p=>p.a<=y&&y<=p.b&&p.x<=x&&x<=p.x+p.width)
+   const top=Math.max(y+(part?.shift||0),bottom)
+   bottom=top+add(n,W+10,marginWidth,top)+8
+ }
  const fullH=Math.max(H+offset,bottom)
  const fullW=bottom?W+marginWidth+10:W
  const scale=Math.min(1,14400/fullH,14400/fullW)
  const page=out.addPage([fullW*scale,fullH*scale])
  page.pushOperators(pushGraphicsState(),concatTransformationMatrix(scale,0,0,scale,0,0))
- function slice(a,b,shift){
+ function slice({a,b,shift,x,width}){
    if(b<=a)return
    const top=fullH-shift
-   page.pushOperators(pushGraphicsState(),rectangle(0,top-b,W,b-a),clip(),endPath())
+   page.pushOperators(pushGraphicsState(),rectangle(x,top-b,width,b-a),clip(),endPath())
    if(embedded){
      page.pushOperators(pushGraphicsState(),concatTransformationMatrix(1,0,0,1,0,top-H),concatTransformationMatrix(...matrix))
      page.drawPage(embedded)
@@ -205,10 +227,9 @@ async function draw(out,src,idx,notes,marks,highlights,font,placement){
    for(const [type,...pts] of marks)stroke(page,pts,0,top,W,H,W*(type==='Pen'?.0025:.018),type==='Highlight')
    page.pushOperators(popGraphicsState())
  }
- let a=0,shift=0
- for(const {n,top,height,lines,label,ink,width,side} of blocks){
-   if(!side){slice(a,n.at*H,shift);a=n.at*H;shift+=height}
-   const x=side?W+10:0,y=fullH-top
+ for(const piece of pieces)slice(piece)
+ for(const {n,top,height,lines,label,ink,width,x} of blocks){
+   const y=fullH-top
    page.drawRectangle({x,y:y-height,width,height,color:rgb(.94,.97,.95)})
    page.drawLine({start:{x,y},end:{x:x+width,y},color:green,thickness:1})
    let cursor=y-18
@@ -217,7 +238,6 @@ async function draw(out,src,idx,notes,marks,highlights,font,placement){
    cursor-=ink+6
    for(const line of lines){page.drawText(line,{x:x+16,y:cursor,font,size:11});cursor-=15}
  }
- slice(a,H,shift)
  page.pushOperators(popGraphicsState())
 }
 export async function create(original,data,{layout='hidden',editable=true,fontBytes,source}={}){

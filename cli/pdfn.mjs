@@ -40,6 +40,8 @@ async function run(){
        const h=data.highlights?.find(item=>item.id===at.slice(1))
        if(!h||anchor(h).page!==Number(page))throw Error('Expected a highlight ending on the given page')
        target=anchor(h)
+       const column=data.notes.find(n=>n.highlightId===h.id&&n.column)?.column
+       if(column&&column.end>target.at)target.column=column
      }
      data.notes.push({id:crypto.randomUUID(),...(command==='ink'?{}:{kind:'text'}),...target,
        placement,author:author.trim(),created:new Date().toISOString(),text:payload.text||'',strokes})
