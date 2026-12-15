@@ -2,6 +2,8 @@ package io.erifsx.folioink;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.security.keystore.*;
@@ -146,6 +148,40 @@ final class Plan {
         }
         throw new IOException("Unknown signing key");
     }
+    // Only list general web browsers. Do not expose the authorization URL
+    // or a returning account's ID token hint to the WebView or a link handler.
+    JSONObject browsers()throws Exception{
+        PackageManager pm=activity.getPackageManager();
+        Intent probe=new Intent(Intent.ACTION_VIEW,Uri.parse("https://example.org/"))
+            .addCategory(Intent.CATEGORY_BROWSABLE);
+        JSONObject found=new JSONObject();
+        for(ResolveInfo r:pm.queryIntentActivities(probe,PackageManager.MATCH_DEFAULT_ONLY|PackageManager.GET_RESOLVED_FILTER)){
+            if(r.filter==null||r.filter.countDataAuthorities()>0||!r.activityInfo.exported)continue;
+            String pkg=r.activityInfo.packageName;
+            try{
+                String version=pm.getPackageInfo(pkg,0).versionName;
+                found.put(pkg,new JSONObject().put("name",r.loadLabel(pm).toString()).put("version",version));
+            }catch(PackageManager.NameNotFoundException removed){}
+        }
+        return found;
+    }
+    private volatile ServerSocket pendingLogin;
+    void cancelLogin(){
+        ServerSocket server=pendingLogin;
+        if(server!=null)try{server.close();}catch(IOException ignored){}
+    }
+    private void openLogin(String pkg,String url,ServerSocket server)throws Exception{
+        check(browsers().has(pkg),"Browser unavailable. Choose another browser.");
+        Intent intent=new Intent(Intent.ACTION_VIEW,Uri.parse(url))
+            .addCategory(Intent.CATEGORY_BROWSABLE).setPackage(pkg);
+        activity.runOnUiThread(()->{
+            if(server.isClosed()||activity.isDestroyed())return;
+            try{activity.startActivity(intent);}
+            catch(android.content.ActivityNotFoundException|SecurityException e){
+                try{server.close();}catch(IOException ignored){}
+            }
+        });
+    }
     private void browse(String url){
         activity.runOnUiThread(()->{
             try{activity.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
@@ -177,7 +213,7 @@ final class Plan {
     private static boolean allowed(JSONObject t){
         return Arrays.asList(t.optString("scope").split(" ")).contains("chatgpt.tokens.use.direct");
     }
-    private void login(String client)throws Exception{
+    private void login(String client,String pkg)throws Exception{
         JSONObject accounts=db.getJSONObject("accounts"), old=accounts.optJSONObject(client);
         check(client.isEmpty()||old!=null,"Unknown account");
         String verifier=secret(),nonce=secret(),state=secret();
@@ -192,9 +228,12 @@ final class Plan {
                 "resource",API,"state",state,"nonce",nonce,"code_challenge_method","S256","code_challenge",challenge);
             if(old==null)query+="&"+form("agent_name_hint","Folio Ink");
             else if(old.has("tokens"))query+="&"+form("id_token_hint",old.getJSONObject("tokens").getString("id_token"));
-            browse(AUTH+"/api/accounts/authorize?"+query);
+            pendingLogin=server;
+            openLogin(pkg,AUTH+"/api/accounts/authorize?"+query,server);
             result=callback(server,state);
-        }
+        }catch(SocketException closed){
+            throw new IOException("Sign-in stopped. Choose a browser to try again.");
+        }finally{pendingLogin=null;}
         check(result.getQueryParameter("error")==null,"Sign-in declined. You can try again in settings.");
         String issued=result.getQueryParameter("client_id");
         if(old==null)client=issued;
@@ -273,7 +312,10 @@ final class Plan {
         String client=db.optString("active","");
         JSONObject record=accounts.optJSONObject(client);
         if(op.equals("usage")){browse("https://chatgpt.com/settings/usage");return "";}
-        if(op.equals("login"))login(data);
+        if(op.equals("login")){
+            JSONObject args=new JSONObject(data);
+            login(args.getString("client"),args.getString("browser"));
+        }
         else if(op.equals("logout")){
             check(record!=null,"Already signed out");
             boolean ok=revoke(client,record.getJSONObject("tokens"));

@@ -399,3 +399,6 @@ dialog:has(#lightSheet)::backdrop{background:transparent}
 #readerNav[hidden]~#viewport{border:none;background:white}
 .writing .liveInk,.writing .writingPad,.writing label{-webkit-user-select:none;user-select:none}
 .writing textarea{-webkit-user-select:text;user-select:text}
+.loginBrowsers{display:grid;gap:8px;margin:12px 0}
+.loginBrowsers button{display:block;text-align:left;overflow-wrap:anywhere}
+.loginBrowsers small{display:block;font-weight:400;color:var(--muted)}

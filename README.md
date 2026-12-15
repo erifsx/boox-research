@@ -1,10 +1,18 @@
-# Folio Ink 0.30
+# Folio Ink 0.31
 
 An Android arXiv reader designed for the Boox Note Air 5C. Requires Android 11 or newer and a current Android System WebView (Chromium 123+ recommended). This is a test build. Keep a separate copy of important notes.
 
 [Design audit and before-and-after comparison](DESIGN.md)
 
-**Updating from 0.18 through 0.29** — Install the APK over Folio Reader to keep your library.
+**Updating from 0.18 through 0.30** — Install the APK over Folio Reader to keep your library.
+
+### ChatGPT sign-in in 0.31
+
+Open **Settings → AI → Continue with ChatGPT** and select an up-to-date browser installed on this tablet. This choice applies to one attempt and leaves your BOOX default browser alone. The list shows the browser name, version and Android package. Only choose a browser you trust.
+
+If the OpenAI login page reports `.at is not a function`, an older browser engine is a likely cause. Return to Folio, tap **Cancel sign-in**, then **Choose browser**. Try the current Chrome or Firefox from Google Play. Start a fresh attempt on this device because the callback goes to the tablet and expires after four minutes. Keep Folio running. If the same page fails in both updated browsers, check [OpenAI service status](https://status.openai.com/) and report the browser names and versions without sharing sign-in URLs.
+
+[Android tablet screenshot](docs/reader/tablet/browsers31.png) · [Three-button tablet test](https://github.com/erifsx/boox-research/actions/runs/49571378974)
 
 ### Full-screen reading in 0.30
 
@@ -87,7 +95,7 @@ Earlier portrait renders of the bundled interface in Chromium at 1860 × 2480. T
 
 ## Try it
 
-1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.30/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `7c6c4cd465c3b5d1727e4f90f12bbc77fab18676d8cf528d3c1972e95f0203e5`.
+1. Download [FolioInk.apk](https://github.com/erifsx/boox-research/releases/download/v0.31/FolioInk.apk) on the Boox. Open it from Files and allow that installer to install unknown apps if prompted. You can revoke the permission afterward. The test build SHA-256 is `6c03e24af5e4a793e2439b00d5df09c1f80828c32f53874cd5de08995dbee633`.
 2. The sample edition starts with three older papers. Tap Refresh to fetch up to 40 newest submissions across the selected topics. Tap + Topics to replace the AI, language and machine learning categories with your categories or search phrases. Topics are combined with OR. Filters apply within this batch. arXiv updates on its own publication schedule.
 3. Tap Save or Read paper to download a PDF. Reopen it in Library, including offline. At **Fit width** in **Pan**, tap the right edge or flick left to advance. Tap the left edge or flick right to go back. Use one finger on the paper. The outer 10% on each side accepts taps (48–96 CSS pixels). Vertical swipes scroll. When zoomed in, drag to pan in either direction. Page gestures are disabled while editing or using annotation tools. Pinch in Pan mode or use the footer menu to zoom, or tap the page counter to jump. Pen and Highlight accept touch or stylus. Undo removes recent ink or a highlight without attached notes. Tap near the center in Pan to show or hide the tools.
 4. New downloads get a PDFN notebook automatically. Existing downloads convert on opening. Keep exported backups because uninstalling or clearing app storage removes the library and edits. Large papers can exceed device memory. The download cap is 100 MB. The reader uses WebView ink without native Boox pen acceleration.
@@ -212,7 +220,7 @@ Recognition starts **one second** after lifting the pen. Each new stroke restart
 
 Use **Notebook → Export** to choose the exact original, editable PDFN or a rendered PDF. **Force visible notes in PDFN** is on by default. Turn it off to leave ordinary viewer pages unmarked while keeping notes embedded. **Library → Import file** opens an independent editable copy. Notes by another author have a **Reply** action which inserts a separate note at the same point. Author names are self-reported. Sync imports separate copies. It does not merge annotations.
 
-[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.30/pdfn-cli.zip) · [Format and command reference](PDFN.md)
+[Download desktop CLI](https://github.com/erifsx/boox-research/releases/download/v0.31/pdfn-cli.zip) · [Format and command reference](PDFN.md)
 
 | Growing writing area | Inline | Alongside | Two authors |
 |---|---|---|---|
@@ -227,7 +235,7 @@ Folio Ink, the PDFN implementation and CLI are open source under [Apache 2.0](LI
 The app uses OpenAI’s [local client integration](https://developers.openai.com/siwc/token-sharing-open-source/). No companion computer, hosted relay, API key or manual prompt transfer is required for the direct flow. Availability depends on account and workspace permissions.
 
 1. Open the sliders in the top right or choose **Summarize with AI** or **Paper chat** on a paper.
-2. Tap **Continue with ChatGPT**, complete authorization in your system browser and allow ChatGPT plan usage. Return to Folio Ink after the browser callback. If Android stopped the app, start sign-in again. Use the saved account button for later sign-ins.
+2. Tap **Continue with ChatGPT**, choose a browser on this device, complete authorization there and allow ChatGPT plan usage. Return to Folio Ink after the browser callback. If Android stopped the app, start sign-in again. Use the saved account button for later sign-ins.
 3. In **Paper chat**, type your first question and tap **Send**. Continue in the same thread on any page. Each question and answer saves automatically on this device under the paper’s arXiv identifier and version. Reopen the paper and tap **Paper chat** to resume. Tap a citation such as [p. 3] to check the PDF. Model citations can be wrong.
 4. **Delete chat** deletes only the selected conversation. Older v0.3 answers are still available on their original page. In-app threads are local, shared by users of this app installation and separate from ChatGPT website history. Uninstalling or clearing app data deletes them.
 5. For the feed, review the prompt, select a model, tap **Generate answer**, then **Save to briefing**. A refresh replaces the briefing.
@@ -236,7 +244,7 @@ The app uses OpenAI’s [local client integration](https://developers.openai.com
 
 Sending uses your plan allowance or permitted credits. Check [usage and limits](https://chatgpt.com/settings/usage). On the first question the app extracts PDF text locally. Each message includes the current question, paper title, abstract, and up to 48,000 characters of excerpts prioritized by reading page, pages mentioned and keyword matches. It includes up to 24,000 characters of recent conversation and preserves the opening question and part of the first reply for long threads. Figures, handwriting, notes and unselected PDFs are excluded. Scanned pages without text may have no usable context. The feed summary uses up to 650 characters per abstract.
 
-The system browser returns to a temporary loopback listener on this tablet. Folio Ink validates state, PKCE exchange, ID token signature and claims, and plan permission. Android Keystore protects credentials in encrypted app-private storage. Sign out of the selected account in settings to clear its tokens and attempt remote revocation. Registration labels and identifiers remain for subsequent logins. Saved papers and answers are shared locally across account switches.
+The selected browser returns to a temporary loopback listener on this tablet. Folio Ink validates state, PKCE exchange, ID token signature and claims, and plan permission. Android Keystore protects credentials in encrypted app-private storage. Sign out of the selected account in settings to clear its tokens and attempt remote revocation. Registration labels and identifiers remain for subsequent logins. Saved papers and answers are shared locally across account switches.
 
 [View the sign-in screen](docs/Ask.png)
 

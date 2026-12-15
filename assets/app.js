@@ -318,9 +318,30 @@ async function refresh(){
  }finally{busy=false;if(!current)home()}
 }
 localStorage.removeItem('config')
+async function chooseLoginBrowser(client){
+ const area=$('account')
+ area.innerHTML='<p role="status">Finding browsers…</p>'
+ try{
+   const browsers=Object.entries(JSON.parse(await request('loginBrowsers','')))
+   if(!area.isConnected||!panel.open)return
+   area.innerHTML='<h3>Choose a browser</h3><p>Use a current version of Chrome or Firefox on this tablet. Your default browser stays the same.</p>'+
+     (browsers.length?'<div class="loginBrowsers"></div>':'<p>No browser found. Install Chrome or Firefox from Google Play, then try again.</p>')+
+     '<p class="meta">If the login page shows “.at is not a function”, update your browser or choose a different one.</p>'+
+     button('status','Back to accounts','','flat')
+   for(const [pkg,browser] of browsers){
+     const b=document.createElement('button')
+     b.textContent=browser.name+(browser.version?' · '+browser.version:'')
+     const id=document.createElement('small')
+     id.textContent=pkg
+     b.append(id)
+     b.onclick=()=>account('login',JSON.stringify({client,browser:pkg}))
+     area.querySelector('.loginBrowsers').append(b)
+   }
+ }catch(e){area.innerHTML='<p>'+esc(e.message)+'</p>'+button('status','Back to accounts')}
+}
 async function account(op='status',value=''){
  const area=$('account')
- area.innerHTML='<p role="status">'+(op==='login'?'Approve access in the browser and return here.':'Checking account…')+'</p>'
+ area.innerHTML=op==='login'?'<p role="status">Finish signing in at auth.openai.com on this tablet, then return here.</p>'+button('cancelLogin','Cancel sign-in'):'<p role="status">Checking account…</p>'
  try{
  const state=JSON.parse(await request(op,value))
  if(!area.isConnected)return
@@ -359,7 +380,12 @@ async function account(op='status',value=''){
      picker.innerHTML='<label>Model<select id="model">'+models.map(m=>'<option value="'+esc(m.slug)+'">'+esc(m.name)+'</option>').join('')+'</select></label>'+button('generate','Generate answer','spark','solid',state.active)
    }catch(e){picker.innerHTML='<p>'+esc(e.message)+'</p>'+button('login','Reconnect','','',state.active)}
  }
- }catch(e){area.innerHTML='<p>'+esc(e.message)+'</p>'+button('status','Back to accounts')}
+ }catch(e){
+   if(!area.isConnected)return
+   area.innerHTML='<p>'+esc(e.message)+'</p>'+
+     (op==='login'?button('login','Choose browser','','solid',JSON.parse(value).client):'')+
+     button('status','Back to accounts')
+ }
 }
 const picker=document.createElement('dialog')
 document.body.append(picker)
@@ -908,6 +934,7 @@ function typography(){
  preview()
 }
 panel.addEventListener('cancel',e=>{if(reflowing)e.preventDefault()})
+panel.addEventListener('close',()=>{if(panel.querySelector('[data-a=cancelLogin]'))request('cancelLogin','')})
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#passage'))hidePassage()},true)
 
 function strokePath(stroke){
@@ -1614,7 +1641,9 @@ document.addEventListener('click',async e=>{
  case 'syncMenu':await syncMenu();break
  case 'syncSetup':await settings('Sync');break
  case 'syncRun':await syncRun(v);break
- case 'login':case 'logout':case 'status':await account(a,v);break
+ case 'login':await chooseLoginBrowser(v);break
+ case 'cancelLogin':await request('cancelLogin','');break
+ case 'logout':case 'status':await account(a==='status'&&$('preferences')?'planStatus':a,v);break
  case 'usage':await request(a,'');break
  case 'welcome':b.previousElementSibling.remove();b.remove();break
  case 'generate':{

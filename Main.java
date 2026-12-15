@@ -113,14 +113,14 @@ public class Main extends Activity {
     @Override public void onBackPressed(){
         view.evaluateJavascript("window.goBack && goBack()",v->{if(!"true".equals(v))finish();});
     }
-    @Override public void onDestroy(){queue.shutdownNow();try{if(output!=null)output.close();}catch(IOException ignored){}view.destroy();super.onDestroy();}
+    @Override public void onDestroy(){if(plan!=null)plan.cancelLogin();queue.shutdownNow();try{if(output!=null)output.close();}catch(IOException ignored){}view.destroy();super.onDestroy();}
 
     private void fetch(String address,OutputStream out,int limit) throws Exception {
         URL url=new URL(address);
         if(!url.getProtocol().equals("https") || url.getUserInfo()!=null)throw new IOException("Use an HTTPS address");
         HttpURLConnection c=(HttpURLConnection)url.openConnection();
         try {
-            c.setRequestProperty("User-Agent","FolioInk/0.30 (personal arXiv reader)");
+            c.setRequestProperty("User-Agent","FolioInk/0.31 (personal arXiv reader)");
             c.setConnectTimeout(20000);
             c.setReadTimeout(60000);
             int status=c.getResponseCode();
@@ -257,6 +257,8 @@ public class Main extends Activity {
         }
 
         @JavascriptInterface public void request(int key,String op,String data){
+            // The login worker holds the account lock while awaiting the browser.
+            if(op.equals("cancelLogin")){plan.cancelLogin();reply(key,true,"");return;}
             if(op.equals("light")){
                 runOnUiThread(()->{
                     try{reply(key,true,light(data));}
@@ -295,6 +297,7 @@ public class Main extends Activity {
                     else if(op.equals("webSearch"))result=Services.search(plan.config(),data);
                     else if(op.equals("remoteList"))result=new Remote(plan.config(),new JSONObject(data),null).run();
                     else if(op.equals("remoteGet")||op.equals("article"))result=transfer(op,data);
+                    else if(op.equals("loginBrowsers"))result=plan.browsers().toString();
                     else result=plan.run(op,data);
                     reply(key,true,result);
                 }catch(LinkageError err){reply(key,false,"This device does not support the selected connection.");}

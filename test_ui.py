@@ -66,7 +66,16 @@ with sync_playwright() as pw:
       const orig=Ink.request
       window.sent=[]
       Ink.request=(k,op,data)=>{
-        if(op==='login')localStorage.setItem('demoLogin','demo')
+        if(op==='loginBrowsers')return reply(k,true,JSON.stringify(window.browserList||{}))
+        if(op==='cancelLogin'){
+            reply(window.waiting,false,'Sign-in stopped. Choose a browser to try again.')
+            return reply(k,true,'')
+        }
+        if(op==='login'){
+            window.chosen=JSON.parse(data)
+            if(chosen.browser==='test.old'){window.waiting=k;return}
+            localStorage.setItem('demoLogin','demo')
+        }
         const active=localStorage.getItem('demoLogin')||''
         if(['status','login'].includes(op))return reply(k,true,JSON.stringify({active,accounts:active?[{id:active,label:'Test account'}]:[],welcome:op==='login'}))
         if(op==='models')return reply(k,true,JSON.stringify([{name:'Demo model · simulated',slug:'test'}]))
@@ -91,7 +100,17 @@ with sync_playwright() as pw:
     p.wait_for_selector('text=Continue with ChatGPT')
     shot('Ask')
     click('Continue with ChatGPT')
+    p.wait_for_selector('text=No browser found')
+    click('Back to accounts')
+    p.evaluate('''window.browserList={'test.old':{name:'Old browser',version:'89'},'org.mozilla.firefox':{name:'Firefox',version:'140'}}''')
+    click('Continue with ChatGPT')
+    p.locator('.loginBrowsers button').first.click()
+    click('Cancel sign-in')
+    click('Choose browser')
+    p.locator('.loginBrowsers button').last.click()
     click('Got it')
+    assert p.evaluate('chosen')=={'client':'','browser':'org.mozilla.firefox'}
+    print('Missing browser, cancellation, retry, and selected browser dispatch passed')
     p.locator('#question').fill('What is the main idea of this paper?')
     click('Send')
     p.wait_for_selector('text=The Transformer uses attention')
